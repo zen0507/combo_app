@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_constants.dart';
-import '../../core/database/tables/finance_tables.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/formatters.dart';
-import '../../core/widgets/app_widgets.dart';
-import '../settings/viewmodel/settings_viewmodel.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_widgets.dart';
+import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../viewmodel/dashboard_viewmodel.dart';
 
 /// Home Dashboard providing unified offline-first overview and quick access
