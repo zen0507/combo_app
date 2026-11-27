@@ -5,6 +5,8 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/task_dao.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/tables/task_tables.dart';
+import '../../../core/services/notification_service.dart';
+import '../../settings/viewmodel/settings_viewmodel.dart';
 
 /// Abstraction for scheduling/cancelling local task reminder notifications.
 abstract class TaskReminderScheduler {
@@ -33,9 +35,13 @@ class NoOpTaskReminderScheduler implements TaskReminderScheduler {
   }) async {}
 }
 
-final taskReminderSchedulerProvider = Provider<TaskReminderScheduler>(
-  (ref) => const NoOpTaskReminderScheduler(),
-);
+final taskReminderSchedulerProvider = Provider<TaskReminderScheduler>((ref) {
+  final enabled = ref.watch(appPreferencesProvider).notificationsEnabled;
+  if (!enabled) {
+    return const NoOpTaskReminderScheduler();
+  }
+  return ref.watch(notificationServiceProvider);
+});
 
 /// Repository for Task Management CRUD, categories, subtasks, deadlines, and reminders.
 class TaskRepository {

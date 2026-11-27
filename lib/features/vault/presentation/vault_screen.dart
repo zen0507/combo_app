@@ -7,6 +7,7 @@ import '../../../core/database/tables/vault_tables.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../settings/presentation/pin_lock_screen.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/vault_repository.dart';
 import '../viewmodel/vault_viewmodel.dart';
@@ -65,14 +66,20 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
             IconButton(
               tooltip: 'Lock Vault',
               icon: const Icon(Icons.lock_outline),
-              onPressed: () =>
-                  ref.read(vaultUnlockedProvider.notifier).lock(),
+              onPressed: () {
+                ref.read(vaultRepositoryProvider).clearPreviewCache();
+                ref.read(vaultUnlockedProvider.notifier).lock();
+              },
             ),
         ],
       ),
       body: needsUnlock
-          ? _VaultLockPlaceholder(
-              onUnlock: () =>
+          ? PinLockView(
+              title: 'Personal Vault Locked',
+              subtitle:
+                  'Enter your PIN or use biometrics to access private files.',
+              biometricEnabled: prefs.biometricEnabled,
+              onUnlocked: () =>
                   ref.read(vaultUnlockedProvider.notifier).unlock(),
             )
           : Column(
@@ -515,23 +522,6 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       VaultItemType.note => 'Notes',
       VaultItemType.other => 'Other',
     };
-  }
-}
-
-class _VaultLockPlaceholder extends StatelessWidget {
-  const _VaultLockPlaceholder({required this.onUnlock});
-
-  final VoidCallback onUnlock;
-
-  @override
-  Widget build(BuildContext context) {
-    return EmptyStateView(
-      icon: Icons.lock_outline,
-      title: 'Personal Vault Locked',
-      message: 'Authenticate to view your private files and encrypted notes.',
-      actionLabel: 'Unlock Vault',
-      onAction: onUnlock,
-    );
   }
 }
 

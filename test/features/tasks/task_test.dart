@@ -87,13 +87,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('New Task'));
+    await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
 
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Task Title'),
       'Buy groceries',
     );
+    await tester.ensureVisible(find.text('Save Task'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Task'));
     await tester.pumpAndSettle();
 
@@ -105,7 +107,7 @@ void main() {
     // Pending tab no longer shows completed task
     expect(find.text('Buy groceries'), findsNothing);
 
-    await tester.tap(find.text('Completed'));
+    await tester.tap(find.text('Completed').last);
     await tester.pumpAndSettle();
     expect(find.text('Buy groceries'), findsOneWidget);
 

@@ -75,208 +75,222 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
         20,
         20,
         20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
+        MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: Form(
         key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.existing == null ? 'New Task' : 'Edit Task',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _titleController,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Task Title',
-                  hintText: 'e.g. Renew passport or pay utility bill',
-                ),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Enter a task title' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _descController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Description (optional)',
-                ),
-              ),
-              const SizedBox(height: 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.existing == null ? 'New Task' : 'Edit Task',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 14),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _titleController,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Task Title',
+                        hintText: 'e.g. Renew passport or pay utility bill',
+                      ),
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? 'Enter a task title'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _descController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Description (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
 
-              // Priority selector
-              Text(
-                'Priority',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              const SizedBox(height: 6),
-              SegmentedButton<TaskPriority>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: TaskPriority.low, label: Text('Low')),
-                  ButtonSegment(
-                      value: TaskPriority.medium, label: Text('Medium')),
-                  ButtonSegment(value: TaskPriority.high, label: Text('High')),
-                  ButtonSegment(
-                      value: TaskPriority.urgent, label: Text('Urgent')),
-                ],
-                selected: {_priority},
-                onSelectionChanged: (set) =>
-                    setState(() => _priority = set.first),
-              ),
-              const SizedBox(height: 12),
-
-              // Category selector + quick add
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<int?>(
-                      initialValue: _categoryId,
-                      decoration: const InputDecoration(labelText: 'Category'),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('General'),
-                        ),
-                        for (final cat in categories)
-                          DropdownMenuItem<int?>(
-                            value: cat.id,
-                            child: Text(cat.name),
-                          ),
+                    // Priority selector
+                    Text(
+                      'Priority',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    SegmentedButton<TaskPriority>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                            value: TaskPriority.low, label: Text('Low')),
+                        ButtonSegment(
+                            value: TaskPriority.medium, label: Text('Medium')),
+                        ButtonSegment(
+                            value: TaskPriority.high, label: Text('High')),
+                        ButtonSegment(
+                            value: TaskPriority.urgent, label: Text('Urgent')),
                       ],
-                      onChanged: (v) => setState(() => _categoryId = v),
+                      selected: {_priority},
+                      onSelectionChanged: (set) =>
+                          setState(() => _priority = set.first),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    tooltip: 'Add Category',
-                    onPressed: _addQuickCategory,
-                    icon: const Icon(Icons.add),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
+                    const SizedBox(height: 12),
 
-              // Deadline picker
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_outlined),
-                title: const Text('Deadline'),
-                subtitle: Text(
-                  _dueDate == null
-                      ? 'No deadline'
-                      : AppFormatters.shortDateTime(_dueDate!),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_dueDate != null)
-                      IconButton(
-                        tooltip: 'Clear deadline',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() => _dueDate = null),
-                      ),
-                    TextButton(
-                      onPressed: () => _pickDateTime(
-                        initial: _dueDate,
-                        onPicked: (dt) => setState(() => _dueDate = dt),
-                      ),
-                      child: const Text('Set'),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Local Reminder picker
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.notifications_active_outlined),
-                title: const Text('Local Reminder'),
-                subtitle: Text(
-                  _reminderAt == null
-                      ? 'No reminder'
-                      : AppFormatters.shortDateTime(_reminderAt!),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_reminderAt != null)
-                      IconButton(
-                        tooltip: 'Clear reminder',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() => _reminderAt = null),
-                      ),
-                    TextButton(
-                      onPressed: () => _pickDateTime(
-                        initial: _reminderAt ?? _dueDate,
-                        onPicked: (dt) => setState(() => _reminderAt = dt),
-                      ),
-                      child: const Text('Set'),
-                    ),
-                  ],
-                ),
-              ),
-
-              if (widget.existing == null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _subtaskInputController,
-                        decoration: const InputDecoration(
-                          labelText: 'Add Subtask (optional)',
+                    // Category selector + quick add
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<int?>(
+                            initialValue: _categoryId,
+                            decoration:
+                                const InputDecoration(labelText: 'Category'),
+                            items: [
+                              const DropdownMenuItem<int?>(
+                                value: null,
+                                child: Text('General'),
+                              ),
+                              for (final cat in categories)
+                                DropdownMenuItem<int?>(
+                                  value: cat.id,
+                                  child: Text(cat.name),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => _categoryId = v),
+                          ),
                         ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: 'Add Category',
+                          onPressed: _addQuickCategory,
+                          icon: const Icon(Icons.add),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Deadline picker
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.event_outlined),
+                      title: const Text('Deadline'),
+                      subtitle: Text(
+                        _dueDate == null
+                            ? 'No deadline'
+                            : AppFormatters.shortDateTime(_dueDate!),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_dueDate != null)
+                            IconButton(
+                              tooltip: 'Clear deadline',
+                              icon: const Icon(Icons.close),
+                              onPressed: () => setState(() => _dueDate = null),
+                            ),
+                          TextButton(
+                            onPressed: () => _pickDateTime(
+                              initial: _dueDate,
+                              onPicked: (dt) => setState(() => _dueDate = dt),
+                            ),
+                            child: const Text('Set'),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      tooltip: 'Add subtask',
-                      onPressed: () {
-                        final text = _subtaskInputController.text.trim();
-                        if (text.isEmpty) return;
-                        setState(() {
-                          _pendingSubtasks.add(text);
-                          _subtaskInputController.clear();
-                        });
-                      },
-                      icon: const Icon(Icons.playlist_add),
+
+                    // Local Reminder picker
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading:
+                          const Icon(Icons.notifications_active_outlined),
+                      title: const Text('Local Reminder'),
+                      subtitle: Text(
+                        _reminderAt == null
+                            ? 'No reminder'
+                            : AppFormatters.shortDateTime(_reminderAt!),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_reminderAt != null)
+                            IconButton(
+                              tooltip: 'Clear reminder',
+                              icon: const Icon(Icons.close),
+                              onPressed: () =>
+                                  setState(() => _reminderAt = null),
+                            ),
+                          TextButton(
+                            onPressed: () => _pickDateTime(
+                              initial: _reminderAt ?? _dueDate,
+                              onPicked: (dt) =>
+                                  setState(() => _reminderAt = dt),
+                            ),
+                            child: const Text('Set'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-                if (_pendingSubtasks.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (var i = 0; i < _pendingSubtasks.length; i++)
-                        InputChip(
-                          label: Text(_pendingSubtasks[i]),
-                          onDeleted: () =>
-                              setState(() => _pendingSubtasks.removeAt(i)),
+
+                    if (widget.existing == null) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _subtaskInputController,
+                              decoration: const InputDecoration(
+                                labelText: 'Add Subtask (optional)',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            tooltip: 'Add subtask',
+                            onPressed: () {
+                              final text = _subtaskInputController.text.trim();
+                              if (text.isEmpty) return;
+                              setState(() {
+                                _pendingSubtasks.add(text);
+                                _subtaskInputController.clear();
+                              });
+                            },
+                            icon: const Icon(Icons.playlist_add),
+                          ),
+                        ],
+                      ),
+                      if (_pendingSubtasks.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          children: [
+                            for (var i = 0; i < _pendingSubtasks.length; i++)
+                              InputChip(
+                                label: Text(_pendingSubtasks[i]),
+                                onDeleted: () => setState(
+                                    () => _pendingSubtasks.removeAt(i)),
+                              ),
+                          ],
                         ),
+                      ],
                     ],
-                  ),
-                ],
-              ],
-
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(
-                  widget.existing == null ? 'Save Task' : 'Update Task',
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(
+                widget.existing == null ? 'Save Task' : 'Update Task',
+              ),
+            ),
+          ],
         ),
       ),
     );
