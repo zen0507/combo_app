@@ -1,5 +1,6 @@
 import 'package:combo_app/core/database/app_database.dart';
 import 'package:combo_app/core/database/database_provider.dart';
+import 'package:combo_app/core/services/backup_service.dart';
 import 'package:combo_app/core/services/encryption_service.dart';
 import 'package:combo_app/core/services/security_service.dart';
 import 'package:combo_app/features/settings/presentation/pin_lock_screen.dart';
@@ -125,13 +126,14 @@ void main() {
           secretStoreProvider.overrideWithValue(store),
           biometricAuthenticatorProvider
               .overrideWithValue(_FakeBiometrics(available: true)),
+          localBackupsProvider.overrideWith((ref) async => const []),
         ],
         child: const MaterialApp(home: SettingsScreen()),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Settings & Privacy'), findsOneWidget);
+    expect(find.text('Settings & Backup'), findsOneWidget);
     expect(find.text('Lock Personal Vault'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

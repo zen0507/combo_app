@@ -1,16 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
+import '../../../core/services/backup_service.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/security_service.dart';
 import '../../../core/services/vault_storage_service.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../vault/viewmodel/vault_viewmodel.dart';
 import '../viewmodel/settings_viewmodel.dart';
 import 'pin_lock_screen.dart';
 
 /// Settings screen managing Appearance, Security (PIN/Biometrics/Encryption),
-/// Local Notifications, and Backup & Restore (Phase 8).
+/// Local Notifications, and Local Backup & Restore.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -21,12 +26,13 @@ class SettingsScreen extends ConsumerWidget {
     final security = ref.read(securityServiceProvider);
     final hasPinAsync = ref.watch(hasPinConfiguredProvider);
     final biometricAvailableAsync = ref.watch(biometricAvailableProvider);
+    final backupsAsync = ref.watch(localBackupsProvider);
 
     final hasPin = hasPinAsync.value ?? false;
     final biometricSupported = biometricAvailableAsync.value ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings & Privacy')),
+      appBar: AppBar(title: const Text('Settings & Backup')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -125,7 +131,9 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.pin_outlined),
                   title: Text(hasPin ? 'Change Security PIN' : 'Set Security PIN'),
                   subtitle: Text(
-                    hasPin ? 'PIN stored with salted SHA-256 hash' : 'Not configured',
+                    hasPin
+                        ? 'PIN stored with salted SHA-256 hash'
+                        : 'Not configured',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
@@ -167,7 +175,8 @@ class SettingsScreen extends ConsumerWidget {
                 SwitchListTile(
                   secondary: const Icon(Icons.enhanced_encryption_outlined),
                   title: const Text('Encrypt Imported Vault Files'),
-                  subtitle: const Text('AES-256 encryption inside app-private storage'),
+                  subtitle:
+                      const Text('AES-256 encryption inside app-private storage'),
                   value: prefs.encryptVaultFiles,
                   onChanged: (v) => repo.setEncryptVaultFiles(v),
                 ),
@@ -240,6 +249,112 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 22),
 
+          const SectionHeader(
+            title: 'Local Backup & Restore',
+            subtitle:
+                'Includes database records, Personal Vault files & app settings',
+          ),
+          const SizedBox(height: 8),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.save_alt_outlined),
+                  title: const Text('Create Local Backup'),
+                  subtitle:
+                      const Text('Save encrypted snapshot on device storage'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _handleCreateBackup(context, ref, exportCopy: false),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.drive_file_move_outlined),
+                  title: const Text('Export Backup File'),
+                  subtitle: const Text('Save .combobackup to Downloads or SD card'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _handleCreateBackup(context, ref, exportCopy: true),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.restore_page_outlined),
+                  title: const Text('Restore from Backup File'),
+                  subtitle:
+                      const Text('Pick a .combobackup file to restore everything'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _handleRestoreFromPicker(context, ref),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          backupsAsync.when(
+            data: (files) {
+              if (files.isEmpty) return const SizedBox.shrink();
+              return AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Text(
+                        'Saved Device Backups',
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    for (final file in files.take(5))
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.archive_outlined),
+                        title: Text(
+                          p.basename(file.path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${AppFormatters.fileSize(file.lengthSync())} • ${AppFormatters.shortDateTime(file.lastModifiedSync())}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () =>
+                                  _handleRestoreFile(context, ref, file),
+                              child: const Text('Restore'),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete backup',
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              onPressed: () async {
+                                final ok = await showConfirmDialog(
+                                  context,
+                                  title: 'Delete Backup?',
+                                  message:
+                                      'Remove ${p.basename(file.path)} from device?',
+                                );
+                                if (ok && await file.exists()) {
+                                  await file.delete();
+                                  ref.invalidate(localBackupsProvider);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+            loading: () => const LinearProgressIndicator(),
+            error: (_, _) => const SizedBox.shrink(),
+          ),
+          const SizedBox(height: 22),
+
           AppCard(
             child: Row(
               children: [
@@ -259,6 +374,192 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _handleCreateBackup(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool exportCopy,
+  }) async {
+    final passphrase = await showDialog<String>(
+      context: context,
+      builder: (_) => const _BackupPassphraseDialog(
+        title: 'Encrypt Backup',
+        subtitle:
+            'Choose a passphrase (4+ chars) to protect your Vault keys inside this backup.',
+        confirmLabel: 'Create Backup',
+      ),
+    );
+    if (passphrase == null || passphrase.isEmpty || !context.mounted) return;
+
+    try {
+      final summary = await ref.read(backupServiceProvider).createLocalBackup(
+            passphrase: passphrase,
+            alsoExportWithPicker: exportCopy,
+          );
+      ref.invalidate(localBackupsProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Backup saved (${summary.vaultItemsCount} vault items, ${summary.transactionsCount} transactions, ${summary.tasksCount} tasks)',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup failed: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleRestoreFromPicker(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final passphrase = await showDialog<String>(
+      context: context,
+      builder: (_) => const _BackupPassphraseDialog(
+        title: 'Restore Backup',
+        subtitle:
+            'Enter the backup passphrase. Current local data will be replaced by the snapshot.',
+        confirmLabel: 'Select File & Restore',
+      ),
+    );
+    if (passphrase == null || passphrase.isEmpty || !context.mounted) return;
+
+    try {
+      final summary = await ref
+          .read(backupServiceProvider)
+          .pickAndRestoreBackup(passphrase: passphrase);
+      if (summary != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Restored ${summary.vaultItemsCount} vault items, ${summary.transactionsCount} transactions, and ${summary.tasksCount} tasks.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Restore failed: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleRestoreFile(
+    BuildContext context,
+    WidgetRef ref,
+    File file,
+  ) async {
+    final passphrase = await showDialog<String>(
+      context: context,
+      builder: (_) => _BackupPassphraseDialog(
+        title: 'Restore ${p.basename(file.path)}',
+        subtitle:
+            'Enter the passphrase for this backup. Current local data will be replaced.',
+        confirmLabel: 'Restore Now',
+      ),
+    );
+    if (passphrase == null || passphrase.isEmpty || !context.mounted) return;
+
+    try {
+      final summary = await ref
+          .read(backupServiceProvider)
+          .restoreFromFile(file, passphrase: passphrase);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Restored ${summary.vaultItemsCount} vault items, ${summary.transactionsCount} transactions, and ${summary.tasksCount} tasks.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Restore failed: $e')),
+        );
+      }
+    }
+  }
+}
+
+class _BackupPassphraseDialog extends StatefulWidget {
+  const _BackupPassphraseDialog({
+    required this.title,
+    required this.subtitle,
+    required this.confirmLabel,
+  });
+
+  final String title;
+  final String subtitle;
+  final String confirmLabel;
+
+  @override
+  State<_BackupPassphraseDialog> createState() =>
+      _BackupPassphraseDialogState();
+}
+
+class _BackupPassphraseDialogState extends State<_BackupPassphraseDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(widget.subtitle),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Backup Passphrase'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = _controller.text.trim();
+            if (value.length < 4) {
+              setState(() => _error = 'Enter at least 4 characters.');
+              return;
+            }
+            Navigator.pop(context, value);
+          },
+          child: Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }
