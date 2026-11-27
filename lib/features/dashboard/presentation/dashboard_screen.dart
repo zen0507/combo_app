@@ -1,470 +1,451 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/database/daos/finance_dao.dart';
+import '../../../core/database/daos/task_dao.dart';
+import '../../../core/database/daos/vault_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/database/tables/vault_tables.dart';
+import '../../../core/services/security_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/app_widgets.dart';
+import '../../../core/widgets/combo_top_bar.dart';
+import '../../finance/data/finance_repository.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
+import '../../tasks/data/task_repository.dart';
+import '../../vault/data/vault_repository.dart';
+import '../../vault/presentation/vault_preview_screen.dart';
 import '../viewmodel/dashboard_viewmodel.dart';
 
-/// Home Dashboard providing unified offline-first overview and quick access
-/// to Personal Vault, Finance Management, and Task Management.
+/// Unified Home Dashboard matching the Combo App visual design:
+/// 1. Biometric/privacy-protected Finance summary card with inline quick add.
+/// 2. Today's Tasks checklist card with inline quick add.
+/// 3. Quick Vault stream with marked notes/images/files and chat-like capture bar.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final brightness = Theme.of(context).brightness;
+    final homePalette = AppTheme.homePalette(brightness);
     final prefs = ref.watch(appPreferencesProvider);
-    final vaultStatsAsync = ref.watch(dashboardVaultStatsProvider);
-    final monthSummaryAsync = ref.watch(dashboardFinanceSummaryProvider);
-    final totalBalanceAsync = ref.watch(dashboardOverallBalanceProvider);
-    final taskStatsAsync = ref.watch(dashboardTaskStatsProvider);
-    final upcomingTasksAsync = ref.watch(dashboardUpcomingTasksProvider);
-    final recentTxAsync = ref.watch(dashboardRecentTransactionsProvider);
-
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.hub_rounded,
-                size: 20,
-                color: colorScheme.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(AppConstants.appName),
-          ],
-        ),
-        actions: [
-          Tooltip(
-            message: 'All data stored locally on device',
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Chip(
-                avatar: Icon(
-                  Icons.offline_pin_outlined,
-                  size: 16,
-                  color: colorScheme.primary,
-                ),
-                label: const Text('Offline'),
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Settings & Backup',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings'),
-          ),
-        ],
+      backgroundColor: homePalette.surface,
+      appBar: ComboTopBar(
+        title: 'Combo',
+        palette: homePalette,
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 700;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              // Welcome & Balance Hero Card
-              _BalanceHeroCard(
-                totalBalanceAsync: totalBalanceAsync,
-                monthSummaryAsync: monthSummaryAsync,
-                currencySymbol: prefs.currencySymbol,
-                onTapFinance: () => context.go('/finance'),
-              ),
-              const SizedBox(height: 18),
-
-              // Module overview cards (responsive 2-column on tablet, stacked on phone)
-              if (isWide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _VaultOverviewCard(
-                        vaultStatsAsync: vaultStatsAsync,
-                        isLocked: prefs.vaultLockEnabled,
-                        onTap: () => context.go('/vault'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _TaskOverviewCard(
-                        taskStatsAsync: taskStatsAsync,
-                        onTap: () => context.go('/tasks'),
-                      ),
-                    ),
-                  ],
-                )
-              else ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: _VaultOverviewCard(
-                        vaultStatsAsync: vaultStatsAsync,
-                        isLocked: prefs.vaultLockEnabled,
-                        onTap: () => context.go('/vault'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _TaskOverviewCard(
-                        taskStatsAsync: taskStatsAsync,
-                        onTap: () => context.go('/tasks'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 22),
-
-              // Quick Access Modules
-              const SectionHeader(
-                title: 'Quick Access',
-                subtitle: 'Jump straight into your offline modules',
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _QuickModuleTile(
-                      icon: Icons.lock_rounded,
-                      label: 'Personal\nVault',
-                      color: AppTheme.vaultAccent,
-                      onTap: () => context.go('/vault'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickModuleTile(
-                      icon: Icons.account_balance_wallet_rounded,
-                      label: 'Finance\nTracker',
-                      color: AppTheme.financeIncome,
-                      onTap: () => context.go('/finance'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickModuleTile(
-                      icon: Icons.task_alt_rounded,
-                      label: 'Task\nManager',
-                      color: AppTheme.taskAccent,
-                      onTap: () => context.go('/tasks'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickModuleTile(
-                      icon: Icons.backup_rounded,
-                      label: 'Backup &\nSecurity',
-                      color: colorScheme.primary,
-                      onTap: () => context.push('/settings'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Upcoming Task Deadlines
-              SectionHeader(
-                title: 'Upcoming Deadlines',
-                trailing: TextButton(
-                  onPressed: () => context.go('/tasks'),
-                  child: const Text('See all'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              upcomingTasksAsync.when(
-                data: (tasks) {
-                  if (tasks.isEmpty) {
-                    return AppCard(
-                      onTap: () => context.go('/tasks'),
-                      child: Row(
-                        children: [
-                          Icon(Icons.event_available,
-                              color: colorScheme.primary),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'No upcoming deadlines. Tap to add a task.',
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                  return AppCard(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < tasks.length; i++) ...[
-                          ListTile(
-                            leading: Icon(
-                              Icons.schedule,
-                              color: tasks[i].dueDate != null &&
-                                      tasks[i].dueDate!.isBefore(DateTime.now())
-                                  ? colorScheme.error
-                                  : AppTheme.taskAccent,
-                            ),
-                            title: Text(
-                              tasks[i].title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: tasks[i].dueDate != null
-                                ? Text(
-                                    AppFormatters.relativeDay(
-                                      tasks[i].dueDate!,
-                                    ),
-                                  )
-                                : null,
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => context.go('/tasks'),
-                          ),
-                          if (i < tasks.length - 1) const Divider(height: 1),
-                        ],
-                      ],
-                    ),
-                  );
-                },
-                loading: () => const LinearProgressIndicator(),
-                error: (err, _) => Text('Unable to load tasks: $err'),
-              ),
-              const SizedBox(height: 24),
-
-              // Recent Financial Activity
-              SectionHeader(
-                title: 'Recent Transactions',
-                trailing: TextButton(
-                  onPressed: () => context.go('/finance'),
-                  child: const Text('See all'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              recentTxAsync.when(
-                data: (rows) {
-                  if (rows.isEmpty) {
-                    return AppCard(
-                      onTap: () => context.go('/finance'),
-                      child: Row(
-                        children: [
-                          Icon(Icons.receipt_long_outlined,
-                              color: colorScheme.primary),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'No transactions yet. Tap to log income or expenses.',
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                  return AppCard(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < rows.length; i++) ...[
-                          ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: (rows[i].transaction.type ==
-                                          TransactionType.income
-                                      ? AppTheme.financeIncome
-                                      : AppTheme.financeExpense)
-                                  .withValues(alpha: 0.14),
-                              child: Icon(
-                                rows[i].transaction.type ==
-                                        TransactionType.income
-                                    ? Icons.arrow_downward
-                                    : Icons.arrow_upward,
-                                color: rows[i].transaction.type ==
-                                        TransactionType.income
-                                    ? AppTheme.financeIncome
-                                    : AppTheme.financeExpense,
-                                size: 18,
-                              ),
-                            ),
-                            title: Text(
-                              rows[i].transaction.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              '${rows[i].category?.name ?? 'Uncategorized'} • ${AppFormatters.shortDate(rows[i].transaction.transactionDate)}',
-                            ),
-                            trailing: Text(
-                              '${rows[i].transaction.type == TransactionType.income ? '+' : '-'}${AppFormatters.currency(rows[i].transaction.amount, symbol: prefs.currencySymbol)}',
-                              style: textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: rows[i].transaction.type ==
-                                        TransactionType.income
-                                    ? AppTheme.financeIncome
-                                    : AppTheme.financeExpense,
-                              ),
-                            ),
-                            onTap: () => context.go('/finance'),
-                          ),
-                          if (i < rows.length - 1) const Divider(height: 1),
-                        ],
-                      ],
-                    ),
-                  );
-                },
-                loading: () => const LinearProgressIndicator(),
-                error: (err, _) => Text('Unable to load transactions: $err'),
-              ),
-            ],
-          );
-        },
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          _HomeFinanceCard(currencySymbol: prefs.currencySymbol),
+          const SizedBox(height: 16),
+          const _HomeTasksCard(),
+          const SizedBox(height: 16),
+          const _HomeQuickVaultCard(),
+        ],
       ),
     );
   }
 }
 
-class _BalanceHeroCard extends StatelessWidget {
-  const _BalanceHeroCard({
-    required this.totalBalanceAsync,
-    required this.monthSummaryAsync,
-    required this.currencySymbol,
-    required this.onTapFinance,
-  });
+class _HomeFinanceCard extends ConsumerStatefulWidget {
+  const _HomeFinanceCard({required this.currencySymbol});
 
-  final AsyncValue totalBalanceAsync;
-  final AsyncValue monthSummaryAsync;
   final String currencySymbol;
-  final VoidCallback onTapFinance;
+
+  @override
+  ConsumerState<_HomeFinanceCard> createState() => _HomeFinanceCardState();
+}
+
+class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
+  bool _showQuickExpense = false;
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _amountController = TextEditingController();
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleUnlock() async {
+    final prefs = ref.read(appPreferencesProvider);
+    final security = ref.read(securityServiceProvider);
+    if (prefs.biometricEnabled) {
+      final ok = await security.authenticateWithBiometrics(
+        reason: 'Verify biometrics to view income & expenses',
+      );
+      if (!ok) return;
+    }
+    if (mounted) {
+      ref.read(dashboardFinanceUnlockedProvider.notifier).unlock();
+    }
+  }
+
+  Future<void> _saveQuickExpense() async {
+    final title = _titleController.text.trim();
+    final amount = double.tryParse(_amountController.text.trim());
+    if (title.isEmpty || amount == null || amount <= 0) return;
+
+    await ref.read(financeRepositoryProvider).addTransaction(
+          title: title,
+          amount: amount,
+          type: TransactionType.expense,
+          transactionDate: DateTime.now(),
+        );
+    _titleController.clear();
+    _amountController.clear();
+    if (mounted) {
+      setState(() => _showQuickExpense = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final moneyPalette = AppTheme.moneyPalette(brightness);
+    final homePalette = AppTheme.homePalette(brightness);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    final balance = totalBalanceAsync.maybeWhen(
-      data: (s) => (s.balance as double),
-      orElse: () => 0.0,
-    );
-    final monthIncome = monthSummaryAsync.maybeWhen(
-      data: (s) => (s.totalIncome as double),
-      orElse: () => 0.0,
-    );
-    final monthExpense = monthSummaryAsync.maybeWhen(
-      data: (s) => (s.totalExpense as double),
-      orElse: () => 0.0,
-    );
+    final isUnlocked = ref.watch(dashboardFinanceUnlockedProvider);
+    final prefs = ref.watch(appPreferencesProvider);
+    final summary = ref.watch(dashboardFinanceSummaryProvider).value ??
+        const FinanceSummary(
+          totalIncome: 0,
+          totalExpense: 0,
+          transactionCount: 0,
+        );
+    final recentTx =
+        ref.watch(dashboardRecentTransactionsProvider).value ?? [];
+    final monthName = DateFormat('MMMM').format(DateTime.now());
+    final budgetProgress =
+        (summary.totalExpense / prefs.monthlyBudget).clamp(0.0, 1.0);
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            colorScheme.primary,
-            colorScheme.primaryContainer.withValues(alpha: 0.92),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: onTapFinance,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Net Balance',
-                  style: textTheme.labelLarge?.copyWith(
-                    color: colorScheme.onPrimary.withValues(alpha: 0.85),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  AppFormatters.currency(balance, symbol: currencySymbol),
-                  style: textTheme.headlineMedium?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _HeroStatPill(
-                        label: 'Month Income',
-                        value: AppFormatters.currency(
-                          monthIncome,
-                          symbol: currencySymbol,
-                        ),
-                        icon: Icons.south_west,
-                      ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: !isUnlocked
+            ? Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: moneyPalette.container,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _HeroStatPill(
-                        label: 'Month Expense',
-                        value: AppFormatters.currency(
-                          monthExpense,
-                          symbol: currencySymbol,
+                    child: Icon(
+                      Icons.fingerprint,
+                      color: moneyPalette.primary,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Finance (${widget.currencySymbol})',
+                          style: textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                        icon: Icons.north_east,
+                        Text(
+                          'Verify biometrics to view income & expenses',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: moneyPalette.primary,
+                      foregroundColor: moneyPalette.onPrimary,
+                    ),
+                    onPressed: _handleUnlock,
+                    icon: const Icon(Icons.lock_open, size: 18),
+                    label: const Text('Unlock'),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$monthName balance',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              AppFormatters.currency(
+                                summary.balance,
+                                symbol: widget.currencySymbol,
+                              ),
+                              style: textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      IconButton(
+                        tooltip: 'Hide income and expenses',
+                        style: IconButton.styleFrom(
+                          backgroundColor: colorScheme.surfaceContainerLow,
+                        ),
+                        onPressed: () => ref
+                            .read(dashboardFinanceUnlockedProvider.notifier)
+                            .lock(),
+                        icon: const Icon(Icons.visibility_off, size: 20),
+                      ),
+                      const SizedBox(width: 6),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: homePalette.primary,
+                          foregroundColor: homePalette.onPrimary,
+                        ),
+                        onPressed: () => setState(
+                          () => _showQuickExpense = !_showQuickExpense,
+                        ),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text('Add ${widget.currencySymbol}'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _HomeMoneyStatBox(
+                          label: 'Money in',
+                          value: AppFormatters.currency(
+                            summary.totalIncome,
+                            symbol: widget.currencySymbol,
+                          ),
+                          icon: Icons.south_west,
+                          iconBg: AppTheme.successContainer,
+                          iconFg: AppTheme.onSuccessContainer,
+                          valueColor: AppTheme.success,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _HomeMoneyStatBox(
+                          label: 'Spent',
+                          value: AppFormatters.currency(
+                            summary.totalExpense,
+                            symbol: widget.currencySymbol,
+                          ),
+                          icon: Icons.north_east,
+                          iconBg: colorScheme.errorContainer,
+                          iconFg: colorScheme.onErrorContainer,
+                          valueColor: colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Monthly budget',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        '${AppFormatters.currency(summary.totalExpense, symbol: widget.currencySymbol)} / ${AppFormatters.currency(prefs.monthlyBudget, symbol: widget.currencySymbol)}',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: budgetProgress,
+                      minHeight: 8,
+                      backgroundColor: colorScheme.surfaceContainerHigh,
+                      color: homePalette.primary,
+                    ),
+                  ),
+                  if (_showQuickExpense) ...[
+                    const SizedBox(height: 12),
+                    Divider(color: colorScheme.outlineVariant, height: 1),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _titleController,
+                            decoration: const InputDecoration(
+                              hintText: 'What for? (e.g. Chai)',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _amountController,
+                            keyboardType:
+                                const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Amount ${widget.currencySymbol}',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => _showQuickExpense = false),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 6),
+                        FilledButton(
+                          onPressed: _saveQuickExpense,
+                          child: Text('Save ${widget.currencySymbol}'),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-        ),
+                  if (recentTx.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Divider(color: colorScheme.outlineVariant, height: 1),
+                    const SizedBox(height: 10),
+                    for (var i = 0; i < recentTx.length; i++) ...[
+                      Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              recentTx[i].transaction.type ==
+                                      TransactionType.income
+                                  ? Icons.account_balance
+                                  : Icons.payments_outlined,
+                              size: 18,
+                              color: homePalette.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  recentTx[i].transaction.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodyMedium,
+                                ),
+                                Text(
+                                  AppFormatters.relativeDay(
+                                    recentTx[i].transaction.transactionDate,
+                                  ),
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${recentTx[i].transaction.type == TransactionType.income ? '+' : '-'}${AppFormatters.currency(recentTx[i].transaction.amount, symbol: widget.currencySymbol)}',
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: recentTx[i].transaction.type ==
+                                      TransactionType.income
+                                  ? AppTheme.success
+                                  : colorScheme.error,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (i < recentTx.length - 1) const SizedBox(height: 8),
+                    ],
+                  ],
+                ],
+              ),
       ),
     );
   }
 }
 
-class _HeroStatPill extends StatelessWidget {
-  const _HeroStatPill({
+class _HomeMoneyStatBox extends StatelessWidget {
+  const _HomeMoneyStatBox({
     required this.label,
     required this.value,
     required this.icon,
+    required this.iconBg,
+    required this.iconFg,
+    required this.valueColor,
   });
 
   final String label;
   final String value;
   final IconData icon;
+  final Color iconBg;
+  final Color iconFg;
+  final Color valueColor;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(14),
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: colorScheme.onPrimary),
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: iconBg,
+            child: Icon(icon, size: 17, color: iconFg),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -473,7 +454,7 @@ class _HeroStatPill extends StatelessWidget {
                 Text(
                   label,
                   style: textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onPrimary.withValues(alpha: 0.8),
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
                 Text(
@@ -481,8 +462,8 @@ class _HeroStatPill extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
+                    color: valueColor,
                   ),
                 ),
               ],
@@ -494,202 +475,612 @@ class _HeroStatPill extends StatelessWidget {
   }
 }
 
-class _VaultOverviewCard extends StatelessWidget {
-  const _VaultOverviewCard({
-    required this.vaultStatsAsync,
-    required this.isLocked,
-    required this.onTap,
-  });
-
-  final AsyncValue vaultStatsAsync;
-  final bool isLocked;
-  final VoidCallback onTap;
+class _HomeTasksCard extends ConsumerStatefulWidget {
+  const _HomeTasksCard();
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    final totalItems = vaultStatsAsync.maybeWhen(
-      data: (s) => s.totalItems as int,
-      orElse: () => 0,
-    );
-    final totalBytes = vaultStatsAsync.maybeWhen(
-      data: (s) => s.totalBytes as int,
-      orElse: () => 0,
-    );
-
-    return AppCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: AppTheme.vaultAccent.withValues(alpha: 0.15),
-                child: Icon(
-                  isLocked ? Icons.lock : Icons.folder_special,
-                  size: 18,
-                  color: AppTheme.vaultAccent,
-                ),
-              ),
-              const Spacer(),
-              Icon(
-                isLocked ? Icons.shield : Icons.shield_outlined,
-                size: 16,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Personal Vault',
-            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$totalItems ${totalItems == 1 ? 'item' : 'items'}',
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${AppFormatters.fileSize(totalBytes)} stored privately',
-            style: textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  ConsumerState<_HomeTasksCard> createState() => _HomeTasksCardState();
 }
 
-class _TaskOverviewCard extends StatelessWidget {
-  const _TaskOverviewCard({
-    required this.taskStatsAsync,
-    required this.onTap,
-  });
+class _HomeTasksCardState extends ConsumerState<_HomeTasksCard> {
+  bool _showQuickAdd = false;
+  final TextEditingController _taskController = TextEditingController();
 
-  final AsyncValue taskStatsAsync;
-  final VoidCallback onTap;
+  @override
+  void dispose() {
+    _taskController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addQuickTask() async {
+    final title = _taskController.text.trim();
+    if (title.isEmpty) return;
+    await ref.read(taskRepositoryProvider).createTask(
+          title: title,
+          dueDate: DateTime.now(),
+        );
+    _taskController.clear();
+    if (mounted) setState(() => _showQuickAdd = false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final brightness = Theme.of(context).brightness;
+    final tasksPalette = AppTheme.tasksPalette(brightness);
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
-    final pending = taskStatsAsync.maybeWhen(
-      data: (s) => s.pendingCount as int,
-      orElse: () => 0,
-    );
-    final overdue = taskStatsAsync.maybeWhen(
-      data: (s) => s.overdueCount as int,
-      orElse: () => 0,
-    );
+    final taskRows = ref.watch(dashboardTodayTasksProvider).value ?? [];
+    final stats = ref.watch(dashboardTaskStatsProvider).value ??
+        const TaskStats(pendingCount: 0, completedCount: 0, overdueCount: 0);
+    final total = stats.pendingCount + stats.completedCount;
 
-    return AppCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: AppTheme.taskAccent.withValues(alpha: 0.15),
-                child: const Icon(
-                  Icons.checklist_rounded,
-                  size: 18,
-                  color: AppTheme.taskAccent,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  "Today's tasks",
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              if (overdue > 0)
+                const SizedBox(width: 8),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: colorScheme.errorContainer,
-                    borderRadius: BorderRadius.circular(8),
+                    color: tasksPalette.container,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    '$overdue overdue',
+                    '${stats.completedCount} of $total done',
                     style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onErrorContainer,
-                      fontWeight: FontWeight.w700,
+                      color: tasksPalette.onContainer,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
+                const Spacer(),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: tasksPalette.primary,
+                  ),
+                  onPressed: () =>
+                      setState(() => _showQuickAdd = !_showQuickAdd),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Task'),
+                ),
+              ],
+            ),
+            if (_showQuickAdd) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _taskController,
+                      autofocus: true,
+                      onSubmitted: (_) => _addQuickTask(),
+                      decoration: InputDecoration(
+                        hintText: 'Add a task for today...',
+                        isDense: true,
+                        fillColor: tasksPalette.surfaceLow,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide:
+                              BorderSide(color: tasksPalette.outlineVariant),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide:
+                              BorderSide(color: tasksPalette.outlineVariant),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: tasksPalette.primary,
+                      foregroundColor: tasksPalette.onPrimary,
+                    ),
+                    onPressed: _addQuickTask,
+                    child: const Text('Add'),
+                  ),
+                ],
+              ),
             ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Tasks',
-            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$pending pending',
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            overdue > 0 ? '$overdue need attention' : 'On track',
-            style: textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            if (taskRows.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'No tasks yet. Tap + Task to add one for today.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              for (var i = 0; i < taskRows.length; i++) ...[
+                InkWell(
+                  onTap: () => ref
+                      .read(taskRepositoryProvider)
+                      .toggleTaskCompletion(taskRows[i].task),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: taskRows[i].task.isCompleted,
+                          activeColor: tasksPalette.primary,
+                          visualDensity: VisualDensity.compact,
+                          onChanged: (_) => ref
+                              .read(taskRepositoryProvider)
+                              .toggleTaskCompletion(taskRows[i].task),
+                        ),
+                        Expanded(
+                          child: Text(
+                            taskRows[i].task.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: taskRows[i].task.isCompleted
+                                  ? colorScheme.onSurfaceVariant
+                                  : colorScheme.onSurface,
+                              decoration: taskRows[i].task.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          taskRows[i].task.isCompleted
+                              ? 'Done'
+                              : taskRows[i].task.dueDate != null
+                                  ? AppFormatters.relativeDay(
+                                      taskRows[i].task.dueDate!,
+                                    )
+                                  : (taskRows[i].category?.name ?? ''),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: !taskRows[i].task.isCompleted &&
+                                    taskRows[i].task.dueDate != null &&
+                                    taskRows[i]
+                                        .task
+                                        .dueDate!
+                                        .isBefore(DateTime.now())
+                                ? AppTheme.warning
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (i < taskRows.length - 1)
+                  Divider(color: colorScheme.outlineVariant, height: 1),
+              ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _QuickModuleTile extends StatelessWidget {
-  const _QuickModuleTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
+class _HomeQuickVaultCard extends ConsumerStatefulWidget {
+  const _HomeQuickVaultCard();
 
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
+  @override
+  ConsumerState<_HomeQuickVaultCard> createState() =>
+      _HomeQuickVaultCardState();
+}
+
+class _HomeQuickVaultCardState extends ConsumerState<_HomeQuickVaultCard> {
+  final TextEditingController _noteController = TextEditingController();
+  ({String name, File file, int size})? _pendingFile;
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickAttachment() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Attach Photo from Gallery'),
+              onTap: () => Navigator.pop(ctx, 'photo'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.upload_file_outlined),
+              title: const Text('Attach PDF or Document'),
+              onTap: () => Navigator.pop(ctx, 'file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+
+    if (choice == 'photo') {
+      final picked =
+          await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (picked != null && mounted) {
+        final file = File(picked.path);
+        setState(() {
+          _pendingFile = (
+            name: picked.name,
+            file: file,
+            size: file.lengthSync(),
+          );
+        });
+      }
+    } else if (choice == 'file') {
+      final picked = await FilePicker.pickFile(
+        dialogTitle: 'Attach file to Quick Vault',
+      );
+      if (picked != null && picked.path != null && mounted) {
+        final file = File(picked.path!);
+        setState(() {
+          _pendingFile = (
+            name: picked.name,
+            file: file,
+            size: file.lengthSync(),
+          );
+        });
+      }
+    }
+  }
+
+  Future<void> _submitQuickCapture() async {
+    final text = _noteController.text.trim();
+    final pending = _pendingFile;
+    if (text.isEmpty && pending == null) return;
+
+    final repo = ref.read(vaultRepositoryProvider);
+    final prefs = ref.read(appPreferencesProvider);
+
+    if (pending != null) {
+      final itemId = await repo.importLocalFile(
+        file: pending.file,
+        displayName: text.isNotEmpty ? text : pending.name,
+        category: 'Marked',
+        encrypt: prefs.encryptVaultFiles,
+      );
+      await repo.toggleFavourite(itemId, true);
+    } else if (text.isNotEmpty) {
+      final noteId = await repo.createNote(
+        title: text.length > 48 ? '${text.substring(0, 48)}...' : text,
+        content: text,
+        category: 'Notes',
+        encrypt: prefs.encryptVaultFiles,
+      );
+      await repo.toggleFavourite(noteId, true);
+    }
+
+    _noteController.clear();
+    if (mounted) setState(() => _pendingFile = null);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final vaultPalette = AppTheme.vaultPalette(brightness);
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+
+    final stats = ref.watch(dashboardVaultStatsProvider).value ??
+        const VaultStats(totalItems: 0, totalBytes: 0, favouriteCount: 0);
+    final markedItems =
+        ref.watch(dashboardMarkedVaultItemsProvider).value ?? [];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Quick vault',
+                        style: textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        'Notes & files marked on this device',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: vaultPalette.container,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    AppFormatters.fileSize(stats.totalBytes),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: vaultPalette.onContainer,
+                      fontWeight: FontWeight.w600,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (markedItems.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Type a note or attach a file below to keep it marked in your private vault.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              for (final item in markedItems) ...[
+                _QuickVaultEntryCard(
+                  item: item,
+                  palette: vaultPalette,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => VaultPreviewScreen(item: item),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            if (_pendingFile != null) ...[
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: vaultPalette.container,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.attach_file,
+                        size: 16, color: vaultPalette.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${_pendingFile!.name} · ${AppFormatters.fileSize(_pendingFile!.size)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: vaultPalette.onContainer,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => setState(() => _pendingFile = null),
+                      child: Icon(Icons.close,
+                          size: 16, color: vaultPalette.onContainer),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: vaultPalette.surface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: vaultPalette.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _noteController,
+                      onSubmitted: (_) => _submitQuickCapture(),
+                      decoration: const InputDecoration(
+                        hintText: 'Type a note to mark in vault...',
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Attach image or file',
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceContainerLow,
+                    ),
+                    onPressed: _pickAttachment,
+                    icon: const Icon(Icons.attach_file, size: 20),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Save and mark in vault',
+                    style: IconButton.styleFrom(
+                      backgroundColor: vaultPalette.primary,
+                      foregroundColor: vaultPalette.onPrimary,
+                    ),
+                    onPressed: _submitQuickCapture,
+                    icon: const Icon(Icons.arrow_upward, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickVaultEntryCard extends ConsumerWidget {
+  const _QuickVaultEntryCard({
+    required this.item,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final VaultItem item;
+  final ModulePalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final tagLabel = switch (item.itemType) {
+      VaultItemType.note => 'Marked · Note',
+      VaultItemType.image => 'Marked · Image',
+      VaultItemType.pdf => 'Marked · PDF',
+      VaultItemType.video => 'Marked · Video',
+      _ => 'Marked · File',
+    };
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: palette.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: palette.container,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.bookmark, size: 13, color: palette.primary),
+                      const SizedBox(width: 4),
+                      Text(
+                        tagLabel,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: palette.onContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  AppFormatters.relativeDay(item.updatedAt),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ],
             ),
-            child: Icon(icon, color: color, size: 22),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              height: 1.2,
+            const SizedBox(height: 6),
+            Text(
+              item.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
             ),
-          ),
-        ],
+            if (item.itemType == VaultItemType.image &&
+                item.relativePath.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              FutureBuilder<Uint8List>(
+                future: ref.read(vaultRepositoryProvider).readFileBytes(item),
+                builder: (context, snap) {
+                  if (!snap.hasData) return const SizedBox.shrink();
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.memory(
+                      snap.data!,
+                      height: 120,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  );
+                },
+              ),
+            ],
+            if (item.itemType != VaultItemType.note) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: palette.outlineVariant),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      item.itemType == VaultItemType.image
+                          ? Icons.image_outlined
+                          : Icons.description_outlined,
+                      size: 16,
+                      color: palette.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        item.originalFileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall?.copyWith(
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      AppFormatters.fileSize(item.sizeBytes),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -18,6 +18,11 @@ class SettingsRepository {
   Future<void> setCurrencySymbol(String symbol) =>
       _settingsDao.setSetting(AppConstants.prefCurrencySymbol, symbol);
 
+  Future<void> setMonthlyBudget(double budget) => _settingsDao.setSetting(
+        AppConstants.prefMonthlyBudget,
+        budget.toStringAsFixed(0),
+      );
+
   Future<void> setVaultLockEnabled(bool enabled) => _settingsDao.setSetting(
         AppConstants.prefVaultLockEnabled,
         enabled.toString(),

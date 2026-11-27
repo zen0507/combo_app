@@ -9,7 +9,8 @@ import '../data/settings_repository.dart';
 class AppPreferencesState {
   const AppPreferencesState({
     this.themeMode = ThemeMode.system,
-    this.currencySymbol = r'$',
+    this.currencySymbol = AppConstants.defaultCurrencySymbol,
+    this.monthlyBudget = AppConstants.defaultMonthlyBudget,
     this.vaultLockEnabled = false,
     this.biometricEnabled = false,
     this.notificationsEnabled = true,
@@ -18,6 +19,7 @@ class AppPreferencesState {
 
   final ThemeMode themeMode;
   final String currencySymbol;
+  final double monthlyBudget;
   final bool vaultLockEnabled;
   final bool biometricEnabled;
   final bool notificationsEnabled;
@@ -30,10 +32,15 @@ class AppPreferencesState {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    final budgetRaw =
+        double.tryParse(map[AppConstants.prefMonthlyBudget] ?? '') ??
+            AppConstants.defaultMonthlyBudget;
 
     return AppPreferencesState(
       themeMode: themeMode,
-      currencySymbol: map[AppConstants.prefCurrencySymbol] ?? r'$',
+      currencySymbol:
+          map[AppConstants.prefCurrencySymbol] ?? AppConstants.defaultCurrencySymbol,
+      monthlyBudget: budgetRaw > 0 ? budgetRaw : AppConstants.defaultMonthlyBudget,
       vaultLockEnabled: map[AppConstants.prefVaultLockEnabled] == 'true',
       biometricEnabled: map[AppConstants.prefBiometricEnabled] == 'true',
       notificationsEnabled:

@@ -40,7 +40,8 @@ class _FakeReminderScheduler implements TaskReminderScheduler {
 }
 
 void main() {
-  test('TaskRepository creates task with reminder, schedules, and cancels on complete',
+  test(
+      'TaskRepository creates task with reminder, schedules, and cancels on complete',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
@@ -71,7 +72,7 @@ void main() {
     expect(completedList.length, 1);
   });
 
-  testWidgets('TasksScreen creates a task and toggles completion',
+  testWidgets('TasksScreen creates a task and moves it to Completed',
       (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
 
@@ -100,15 +101,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Buy groceries'), findsOneWidget);
+    expect(find.text('1 left'), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
 
-    // Pending tab no longer shows completed task
-    expect(find.text('Buy groceries'), findsNothing);
-
-    await tester.tap(find.text('Completed').last);
-    await tester.pumpAndSettle();
+    expect(find.text('0 left'), findsOneWidget);
     expect(find.text('Buy groceries'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

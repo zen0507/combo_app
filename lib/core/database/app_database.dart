@@ -190,7 +190,9 @@ class AppDatabase extends _$AppDatabase {
       // Seed default application preferences
       final defaults = {
         AppConstants.prefThemeMode: 'system',
-        AppConstants.prefCurrencySymbol: r'$',
+        AppConstants.prefCurrencySymbol: AppConstants.defaultCurrencySymbol,
+        AppConstants.prefMonthlyBudget:
+            AppConstants.defaultMonthlyBudget.toStringAsFixed(0),
         AppConstants.prefVaultLockEnabled: 'false',
         AppConstants.prefBiometricEnabled: 'false',
         AppConstants.prefNotificationsEnabled: 'true',

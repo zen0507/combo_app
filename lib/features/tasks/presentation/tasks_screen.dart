@@ -7,12 +7,13 @@ import '../../../core/database/tables/task_tables.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../../core/widgets/combo_top_bar.dart';
 import '../data/task_repository.dart';
 import '../viewmodel/task_viewmodel.dart';
 import 'task_editor_sheet.dart';
 
-/// Task Management screen for creating, prioritizing, categorizing,
-/// tracking completion, managing subtasks, and viewing upcoming deadlines.
+/// Task Management screen styled with the Terracotta Tasks theme and grouped
+/// Today / Upcoming / Completed sections plus inline quick-add and full editor.
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
 
@@ -21,29 +22,75 @@ class TasksScreen extends ConsumerStatefulWidget {
 }
 
 class _TasksScreenState extends ConsumerState<TasksScreen> {
+  final TextEditingController _quickAddController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
 
   @override
   void dispose() {
+    _quickAddController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
+  Future<void> _submitQuickTask() async {
+    final title = _quickAddController.text.trim();
+    if (title.isEmpty) return;
+    await ref.read(taskRepositoryProvider).createTask(
+          title: title,
+          dueDate: DateTime.now(),
+        );
+    _quickAddController.clear();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final palette = AppTheme.tasksPalette(brightness);
     final filter = ref.watch(taskFilterProvider);
-    final statsAsync = ref.watch(taskStatsProvider);
     final categoriesAsync = ref.watch(taskCategoriesProvider);
-    final upcomingAsync = ref.watch(taskUpcomingDeadlinesProvider);
-    final tasksAsync = ref.watch(tasksListProvider);
+    final allTasksAsync = ref.watch(taskDaoAllStreamProvider);
 
-    final stats = statsAsync.value ??
-        const TaskStats(pendingCount: 0, completedCount: 0, overdueCount: 0);
+    final allRows = allTasksAsync.value ?? [];
+    final q = filter.searchQuery.trim().toLowerCase();
+    final filtered = allRows.where((row) {
+      if (filter.categoryId != null && row.task.categoryId != filter.categoryId) {
+        return false;
+      }
+      if (filter.priority != null && row.task.priority != filter.priority) {
+        return false;
+      }
+      if (q.isNotEmpty &&
+          !row.task.title.toLowerCase().contains(q) &&
+          !(row.task.description?.toLowerCase().contains(q) ?? false)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    final now = DateTime.now();
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+
+    final todayTasks = <TaskWithCategory>[];
+    final upcomingTasks = <TaskWithCategory>[];
+    final completedTasks = <TaskWithCategory>[];
+
+    for (final row in filtered) {
+      if (row.task.isCompleted) {
+        completedTasks.add(row);
+      } else if (row.task.dueDate == null ||
+          !row.task.dueDate!.isAfter(todayEnd)) {
+        todayTasks.add(row);
+      } else {
+        upcomingTasks.add(row);
+      }
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Task Management'),
-        actions: [
+      backgroundColor: palette.surface,
+      appBar: ComboTopBar(
+        title: 'Tasks',
+        palette: palette,
+        extraActions: [
           IconButton(
             tooltip: 'Manage Categories',
             icon: const Icon(Icons.label_outline),
@@ -52,135 +99,45 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
         children: [
-          // Summary Banner
-          Row(
-            children: [
-              Expanded(
-                child: _TaskMetricCard(
-                  label: 'Pending',
-                  value: stats.pendingCount.toString(),
-                  color: AppTheme.taskAccent,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _TaskMetricCard(
-                  label: 'Completed',
-                  value: stats.completedCount.toString(),
-                  color: AppTheme.financeIncome,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _TaskMetricCard(
-                  label: 'Overdue',
-                  value: stats.overdueCount.toString(),
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Upcoming Deadlines Strip
-          upcomingAsync.when(
-            data: (upcoming) {
-              if (upcoming.isEmpty) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SectionHeader(title: 'Upcoming Deadlines'),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 82,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: upcoming.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        final t = upcoming[index];
-                        final isOverdue = t.dueDate != null &&
-                            t.dueDate!.isBefore(DateTime.now());
-                        return SizedBox(
-                          width: 210,
-                          child: AppCard(
-                            padding: const EdgeInsets.all(12),
-                            onTap: () => showTaskEditorSheet(context, existing: t),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  t.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  t.dueDate != null
-                                      ? AppFormatters.shortDateTime(t.dueDate!)
-                                      : '',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: isOverdue
-                                            ? Theme.of(context).colorScheme.error
-                                            : AppTheme.taskAccent,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+          // Quick Add Task Bar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: palette.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _quickAddController,
+                    onSubmitted: (_) => _submitQuickTask(),
+                    decoration: const InputDecoration(
+                      hintText: 'Add a task or reminder...',
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 8),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
-              );
-            },
-            loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
-          ),
-
-          // Status Filter Tabs: Pending / Completed / All
-          SegmentedButton<TaskStatusFilter>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: TaskStatusFilter.pending,
-                label: Text('Pending'),
-              ),
-              ButtonSegment(
-                value: TaskStatusFilter.completed,
-                label: Text('Completed'),
-              ),
-              ButtonSegment(
-                value: TaskStatusFilter.all,
-                label: Text('All'),
-              ),
-            ],
-            selected: {filter.status},
-            onSelectionChanged: (set) =>
-                ref.read(taskFilterProvider.notifier).setStatus(set.first),
+                ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: palette.primary,
+                    foregroundColor: palette.onPrimary,
+                  ),
+                  onPressed: _submitQuickTask,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add'),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-
-          SearchInputBar(
-            controller: _searchController,
-            hintText: 'Search tasks...',
-            onChanged: (q) =>
-                ref.read(taskFilterProvider.notifier).setSearchQuery(q),
-          ),
-          const SizedBox(height: 10),
 
           // Priority & Category Filter Chips
           SingleChildScrollView(
@@ -217,47 +174,101 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
-          tasksAsync.when(
-            data: (rows) {
-              if (rows.isEmpty) {
-                return AppCard(
-                  child: EmptyStateView(
-                    icon: Icons.task_alt_outlined,
-                    title: filter.status == TaskStatusFilter.completed
-                        ? 'No Completed Tasks Yet'
-                        : 'No Tasks Found',
-                    message:
-                        'Create tasks with deadlines, priorities, subtasks, and local reminders.',
-                    actionLabel: 'New Task',
-                    onAction: () => showTaskEditorSheet(context),
-                  ),
-                );
-              }
-              return Column(
-                children: [
-                  for (final row in rows) ...[
-                    _TaskCard(
-                      row: row,
-                      onToggleComplete: () => ref
-                          .read(taskRepositoryProvider)
-                          .toggleTaskCompletion(row.task),
-                      onEdit: () =>
-                          showTaskEditorSheet(context, existing: row.task),
-                      onDelete: () => _confirmDeleteTask(row.task),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ],
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => Text('Error loading tasks: $err'),
-          ),
+          if (filtered.isEmpty)
+            Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: palette.outlineVariant),
+              ),
+              child: EmptyStateView(
+                icon: Icons.task_alt_outlined,
+                title: 'No Tasks Found',
+                message:
+                    'Add a quick task above or tap New Task to set deadlines, priorities, and local reminders.',
+                actionLabel: 'New Task',
+                onAction: () => showTaskEditorSheet(context),
+              ),
+            )
+          else ...[
+            // Today Section
+            _TaskSectionHeader(
+              title: 'Today',
+              badgeText: '${todayTasks.length} left',
+              palette: palette,
+            ),
+            const SizedBox(height: 8),
+            if (todayTasks.isEmpty)
+              _EmptyGroupCard(
+                text: 'All caught up for today.',
+                outlineColor: palette.outlineVariant,
+              )
+            else
+              _GroupedTaskCard(
+                rows: todayTasks,
+                palette: palette,
+                onToggle: (t) =>
+                    ref.read(taskRepositoryProvider).toggleTaskCompletion(t),
+                onEdit: (t) => showTaskEditorSheet(context, existing: t),
+                onDelete: _confirmDeleteTask,
+              ),
+            const SizedBox(height: 20),
+
+            // Upcoming Section
+            _TaskSectionHeader(
+              title: 'Upcoming',
+              badgeText: upcomingTasks.isNotEmpty
+                  ? '${upcomingTasks.length}'
+                  : null,
+              palette: palette,
+            ),
+            const SizedBox(height: 8),
+            if (upcomingTasks.isEmpty)
+              _EmptyGroupCard(
+                text: 'No upcoming tasks scheduled.',
+                outlineColor: palette.outlineVariant,
+              )
+            else
+              _GroupedTaskCard(
+                rows: upcomingTasks,
+                palette: palette,
+                onToggle: (t) =>
+                    ref.read(taskRepositoryProvider).toggleTaskCompletion(t),
+                onEdit: (t) => showTaskEditorSheet(context, existing: t),
+                onDelete: _confirmDeleteTask,
+              ),
+            const SizedBox(height: 20),
+
+            // Completed Section
+            _TaskSectionHeader(
+              title: 'Completed',
+              badgeText: completedTasks.isNotEmpty
+                  ? '${completedTasks.length}'
+                  : null,
+              palette: palette,
+            ),
+            const SizedBox(height: 8),
+            if (completedTasks.isEmpty)
+              _EmptyGroupCard(
+                text: 'Completed tasks will appear here.',
+                outlineColor: palette.outlineVariant,
+              )
+            else
+              _GroupedTaskCard(
+                rows: completedTasks,
+                palette: palette,
+                onToggle: (t) =>
+                    ref.read(taskRepositoryProvider).toggleTaskCompletion(t),
+                onEdit: (t) => showTaskEditorSheet(context, existing: t),
+                onDelete: _confirmDeleteTask,
+              ),
+          ],
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: palette.primary,
+        foregroundColor: palette.onPrimary,
         onPressed: () => showTaskEditorSheet(context),
         icon: const Icon(Icons.add),
         label: const Text('New Task'),
@@ -293,229 +304,187 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 }
 
-class _TaskMetricCard extends StatelessWidget {
-  const _TaskMetricCard({
-    required this.label,
-    required this.value,
-    required this.color,
+/// Unfiltered reactive stream so TasksScreen can cleanly split into Today,
+/// Upcoming, and Completed sections simultaneously.
+final taskDaoAllStreamProvider = StreamProvider<List<TaskWithCategory>>((ref) {
+  return ref.watch(taskRepositoryProvider).watchTasks();
+});
+
+class _TaskSectionHeader extends StatelessWidget {
+  const _TaskSectionHeader({
+    required this.title,
+    required this.palette,
+    this.badgeText,
   });
 
-  final String label;
-  final String value;
-  final Color color;
+  final String title;
+  final ModulePalette palette;
+  final String? badgeText;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+        ),
+        if (badgeText != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: palette.container,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              badgeText!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: palette.onContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
           ),
-        ],
+      ],
+    );
+  }
+}
+
+class _EmptyGroupCard extends StatelessWidget {
+  const _EmptyGroupCard({
+    required this.text,
+    required this.outlineColor,
+  });
+
+  final String text;
+  final Color outlineColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: outlineColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
       ),
     );
   }
 }
 
-class _TaskCard extends ConsumerStatefulWidget {
-  const _TaskCard({
-    required this.row,
-    required this.onToggleComplete,
+class _GroupedTaskCard extends ConsumerWidget {
+  const _GroupedTaskCard({
+    required this.rows,
+    required this.palette,
+    required this.onToggle,
     required this.onEdit,
     required this.onDelete,
   });
 
-  final TaskWithCategory row;
-  final VoidCallback onToggleComplete;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final List<TaskWithCategory> rows;
+  final ModulePalette palette;
+  final ValueChanged<Task> onToggle;
+  final ValueChanged<Task> onEdit;
+  final ValueChanged<Task> onDelete;
 
   @override
-  ConsumerState<_TaskCard> createState() => _TaskCardState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
-class _TaskCardState extends ConsumerState<_TaskCard> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final task = widget.row.task;
-    final category = widget.row.category;
-    final subtasks = ref.watch(taskSubtasksProvider(task.id)).value ?? [];
-    final isOverdue = !task.isCompleted &&
-        task.dueDate != null &&
-        task.dueDate!.isBefore(DateTime.now());
-
-    final priorityColor = switch (task.priority) {
-      TaskPriority.low => Colors.teal,
-      TaskPriority.medium => Colors.blue,
-      TaskPriority.high => Colors.orange,
-      TaskPriority.urgent => Theme.of(context).colorScheme.error,
-    };
-
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      onTap: widget.onEdit,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(
-                value: task.isCompleted,
-                onChanged: (_) => widget.onToggleComplete(),
-              ),
-              Expanded(
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: palette.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              InkWell(
+                onTap: () => onEdit(rows[i].task),
+                onLongPress: () => onDelete(rows[i].task),
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
                     children: [
-                      Text(
-                        task.title,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              decoration: task.isCompleted
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                            ),
+                      Checkbox(
+                        value: rows[i].task.isCompleted,
+                        activeColor: palette.primary,
+                        visualDensity: VisualDensity.compact,
+                        onChanged: (_) => onToggle(rows[i].task),
                       ),
-                      if (task.description != null &&
-                          task.description!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          task.description!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              rows[i].task.title,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: rows[i].task.isCompleted
+                                    ? colorScheme.onSurfaceVariant
+                                    : colorScheme.onSurface,
+                                decoration: rows[i].task.isCompleted
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                            if (rows[i].task.reminderAt != null &&
+                                !rows[i].task.isCompleted)
+                              Text(
+                                'Reminder ${AppFormatters.shortDateTime(rows[i].task.reminderAt!)}',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: palette.primary,
+                                ),
+                              ),
+                          ],
                         ),
-                      ],
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _BadgeChip(
-                            label: task.priority.name.toUpperCase(),
-                            color: priorityColor,
-                          ),
-                          if (category != null)
-                            _BadgeChip(
-                              label: category.name,
-                              color: Color(category.colorValue),
-                            ),
-                          if (task.dueDate != null)
-                            _BadgeChip(
-                              icon: Icons.event,
-                              label: AppFormatters.relativeDay(task.dueDate!),
-                              color: isOverdue
-                                  ? Theme.of(context).colorScheme.error
-                                  : Theme.of(context).colorScheme.primary,
-                            ),
-                          if (task.reminderAt != null)
-                            _BadgeChip(
-                              icon: Icons.notifications_active_outlined,
-                              label: 'Reminder',
-                              color: Colors.deepPurple,
-                            ),
-                        ],
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        rows[i].task.isCompleted
+                            ? 'Done'
+                            : rows[i].task.dueDate != null
+                                ? AppFormatters.relativeDay(
+                                    rows[i].task.dueDate!,
+                                  )
+                                : (rows[i].category?.name ?? ''),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: !rows[i].task.isCompleted &&
+                                  rows[i].task.dueDate != null &&
+                                  rows[i]
+                                      .task
+                                      .dueDate!
+                                      .isBefore(DateTime.now())
+                              ? AppTheme.warning
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete task',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        onPressed: () => onDelete(rows[i].task),
                       ),
                     ],
                   ),
                 ),
               ),
-              Column(
-                children: [
-                  IconButton(
-                    tooltip: 'Delete task',
-                    icon: const Icon(Icons.delete_outline, size: 20),
-                    onPressed: widget.onDelete,
-                  ),
-                  if (subtasks.isNotEmpty || _expanded)
-                    IconButton(
-                      tooltip: 'Subtasks',
-                      icon: Icon(
-                        _expanded
-                            ? Icons.expand_less
-                            : Icons.checklist_rtl_outlined,
-                        size: 20,
-                      ),
-                      onPressed: () =>
-                          setState(() => _expanded = !_expanded),
-                    ),
-                ],
-              ),
+              if (i < rows.length - 1)
+                Divider(color: palette.outlineVariant, height: 1),
             ],
-          ),
-          if (_expanded && subtasks.isNotEmpty) ...[
-            const Divider(height: 12),
-            for (final sub in subtasks)
-              CheckboxListTile(
-                dense: true,
-                value: sub.isCompleted,
-                title: Text(
-                  sub.title,
-                  style: TextStyle(
-                    decoration:
-                        sub.isCompleted ? TextDecoration.lineThrough : null,
-                  ),
-                ),
-                onChanged: (checked) => ref
-                    .read(taskRepositoryProvider)
-                    .toggleSubtask(sub.id, checked ?? false),
-              ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _BadgeChip extends StatelessWidget {
-  const _BadgeChip({
-    required this.label,
-    required this.color,
-    this.icon,
-  });
-
-  final String label;
-  final Color color;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

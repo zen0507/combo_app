@@ -82,9 +82,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Finance Management'), findsOneWidget);
+    expect(find.text('Money'), findsOneWidget);
 
-    await tester.tap(find.text('Add Entry'));
+    await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
 
     await tester.enterText(

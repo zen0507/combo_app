@@ -7,6 +7,7 @@ import '../../../core/database/tables/vault_tables.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../../core/widgets/combo_top_bar.dart';
 import '../../settings/presentation/pin_lock_screen.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/vault_repository.dart';
@@ -33,6 +34,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final palette = AppTheme.vaultPalette(brightness);
     final prefs = ref.watch(appPreferencesProvider);
     final isUnlocked = ref.watch(vaultUnlockedProvider);
     final filter = ref.watch(vaultFilterProvider);
@@ -40,13 +43,14 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     final itemsAsync = ref.watch(vaultItemsProvider);
     final statsAsync = ref.watch(vaultStatsProvider);
 
-    // Phase 7 wires full PIN/Biometric lock gate here if prefs.vaultLockEnabled is true.
     final needsUnlock = prefs.vaultLockEnabled && !isUnlocked;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Personal Vault'),
-        actions: [
+      backgroundColor: palette.surface,
+      appBar: ComboTopBar(
+        title: 'Vault',
+        palette: palette,
+        extraActions: [
           IconButton(
             tooltip: filter.isGridView ? 'List View' : 'Grid View',
             icon: Icon(
@@ -274,6 +278,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       floatingActionButton: needsUnlock
           ? null
           : FloatingActionButton.extended(
+              backgroundColor: palette.primary,
+              foregroundColor: palette.onPrimary,
               onPressed: _showAddOptionsSheet,
               icon: const Icon(Icons.add),
               label: const Text('Add'),

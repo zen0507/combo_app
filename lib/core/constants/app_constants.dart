@@ -2,8 +2,9 @@
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'Combo App';
-  static const String appTagline = 'Offline-First Personal Hub';
+  static const String appName = 'Combo';
+  static const String appFullName = 'Combo App';
+  static const String appTagline = 'Offline · On device';
   static const String databaseFileName = 'combo_app.sqlite';
   static const String vaultDirectoryName = 'combo_vault';
   static const String vaultTempDirectoryName = 'combo_vault_preview';
@@ -19,11 +20,15 @@ class AppConstants {
   // Default preference keys stored in Drift AppSettings table
   static const String prefThemeMode = 'theme_mode';
   static const String prefCurrencySymbol = 'currency_symbol';
+  static const String prefMonthlyBudget = 'monthly_budget';
   static const String prefVaultLockEnabled = 'vault_lock_enabled';
   static const String prefBiometricEnabled = 'biometric_enabled';
   static const String prefNotificationsEnabled = 'notifications_enabled';
   static const String prefEncryptVaultFiles = 'encrypt_vault_files';
   static const String prefDefaultVaultView = 'default_vault_view';
+
+  static const String defaultCurrencySymbol = '₹';
+  static const double defaultMonthlyBudget = 35000.0;
 
   // Spacing & layout constants
   static const double spacingXs = 4.0;
@@ -32,7 +37,8 @@ class AppConstants {
   static const double spacingLg = 24.0;
   static const double spacingXl = 32.0;
 
-  static const double radiusSm = 10.0;
-  static const double radiusMd = 16.0;
-  static const double radiusLg = 22.0;
+  static const double radiusSm = 6.0;
+  static const double radiusMd = 12.0;
+  static const double radiusLg = 16.0;
+  static const double radiusXl = 24.0;
 }
