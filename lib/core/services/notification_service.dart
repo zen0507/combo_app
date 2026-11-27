@@ -110,10 +110,7 @@ class NotificationService implements TaskReminderScheduler {
   void _configureLocalTimezone() {
     final nowOffset = DateTime.now().timeZoneOffset;
     for (final location in tz.timeZoneDatabase.locations.values) {
-      final offset = Duration(
-        milliseconds: location.currentTimeZone.offset,
-      );
-      if (offset == nowOffset) {
+      if (location.currentTimeZone.offset == nowOffset) {
         tz.setLocalLocation(location);
         return;
       }
