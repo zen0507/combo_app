@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/daos/task_dao.dart';
@@ -40,7 +41,7 @@ class DashboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: homePalette.surface,
       appBar: ComboTopBar(
-        title: 'Combo',
+        title: AppConstants.appName,
         palette: homePalette,
       ),
       body: ListView(

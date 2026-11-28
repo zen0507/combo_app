@@ -2,8 +2,8 @@
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'Combo';
-  static const String appFullName = 'Combo App';
+  static const String appName = 'Abacus';
+  static const String appFullName = 'Abacus';
   static const String appTagline = 'Offline · On device';
   static const String databaseFileName = 'combo_app.sqlite';
   static const String vaultDirectoryName = 'combo_vault';

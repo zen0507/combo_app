@@ -300,7 +300,7 @@ class _PurpleProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final headline = totalCount == 0
-        ? 'Plan your day\nwith Combo Tasks'
+        ? 'Plan your day\nwith Abacus'
         : progressFraction >= 1.0
             ? 'All tasks done!\nGreat job today'
             : progressFraction >= 0.5

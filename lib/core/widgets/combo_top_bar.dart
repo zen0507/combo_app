@@ -29,6 +29,8 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final isBrandHeader = title == AppConstants.appName;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Material(
       color: palette.surface,
@@ -45,33 +47,90 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: palette.primary,
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: isBrandHeader
+                      ? const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF0F1418),
+                            Color(0xFF1E4B7A),
+                          ],
+                        )
+                      : null,
+                  color: isBrandHeader ? null : palette.primary,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: isBrandHeader
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF1E4B7A)
+                                .withValues(alpha: 0.22),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : null,
                 ),
-                child: Icon(
-                  Icons.folder_copy_rounded,
-                  color: palette.onPrimary,
-                  size: 20,
-                ),
+                child: isBrandHeader
+                    ? const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: CustomPaint(
+                          painter: _AbacusMarkPainter(),
+                        ),
+                      )
+                    : Icon(
+                        Icons.folder_copy_rounded,
+                        color: palette.onPrimary,
+                        size: 20,
+                      ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        height: 1.15,
+                    if (isBrandHeader)
+                      ShaderMask(
+                        blendMode: BlendMode.srcIn,
+                        shaderCallback: (bounds) => LinearGradient(
+                          colors: isDark
+                              ? const [
+                                  Color(0xFFFFFFFF),
+                                  Color(0xFFA5C8FF),
+                                  Color(0xFF67E8F9),
+                                ]
+                              : const [
+                                  Color(0xFF0F1418),
+                                  Color(0xFF1E4B7A),
+                                  Color(0xFF0284C7),
+                                ],
+                        ).createShader(bounds),
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleLarge?.copyWith(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            height: 1.1,
+                            color: Colors.white,
+                          ),
+                        ),
+                      )
+                    else
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          height: 1.15,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -325,4 +384,39 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
       },
     );
   }
+}
+
+/// Crisp geometric abacus mark painted inside the top brand badge.
+class _AbacusMarkPainter extends CustomPainter {
+  const _AbacusMarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final railPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.78)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+
+    final beadPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+
+    final rows = [0.22, 0.50, 0.78];
+    final beadPositions = [
+      [0.24, 0.72],
+      [0.38, 0.62],
+      [0.22, 0.76],
+    ];
+
+    for (var i = 0; i < rows.length; i++) {
+      final y = size.height * rows[i];
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), railPaint);
+      for (final bx in beadPositions[i]) {
+        canvas.drawCircle(Offset(size.width * bx, y), 2.5, beadPaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AbacusMarkPainter oldDelegate) => false;
 }

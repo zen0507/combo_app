@@ -119,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Home
-    expect(find.text('Combo'), findsOneWidget);
+    expect(find.text('Abacus'), findsOneWidget);
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('Monthly budget'), findsOneWidget);

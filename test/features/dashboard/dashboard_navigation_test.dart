@@ -53,7 +53,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Combo'), findsOneWidget);
+    expect(find.text('Abacus'), findsOneWidget);
     expect(find.text('Offline · On device'), findsOneWidget);
     expect(find.text('Finance (₹)'), findsOneWidget);
     expect(find.text("Today's tasks"), findsOneWidget);

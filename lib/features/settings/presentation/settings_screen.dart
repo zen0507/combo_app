@@ -252,7 +252,7 @@ class SettingsScreen extends ConsumerWidget {
                           .read(notificationServiceProvider)
                           .showInstantNotification(
                             id: 999,
-                            title: 'Combo App Reminder Check',
+                            title: 'Abacus Reminder Check',
                             body: 'Local offline notifications are working!',
                           );
                     } catch (e) {
@@ -385,7 +385,7 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Offline-First Guarantee: Combo App has zero cloud servers, zero analytics, and keeps your database and files strictly on your device.',
+                    'Offline-First Guarantee: Abacus has zero cloud servers, zero analytics, and keeps your database and files strictly on your device.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

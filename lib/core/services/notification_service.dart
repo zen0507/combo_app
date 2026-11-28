@@ -18,7 +18,7 @@ class NotificationService implements TaskReminderScheduler {
   static const String _channelId = 'combo_task_reminders';
   static const String _channelName = 'Task Reminders';
   static const String _channelDescription =
-      'Local deadline and reminder alerts for Combo App tasks';
+      'Local deadline and reminder alerts for Abacus tasks';
 
   Future<void> initialize() async {
     if (_initialized) return;
