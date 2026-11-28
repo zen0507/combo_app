@@ -57,15 +57,53 @@ class TaskRepository {
 
   Future<int> createCategory({
     required String name,
-    int colorValue = 0xFFE07A2F,
-    String iconName = 'label',
+    String groupTag = 'General',
+    String? description,
+    DateTime? startDate,
+    DateTime? endDate,
+    int colorValue = 0xFF5F33E1,
+    String iconName = 'work_outline',
   }) {
+    final trimmedDesc = description?.trim();
     return taskDao.insertCategory(
       TaskCategoriesCompanion.insert(
         name: name.trim(),
+        groupTag: Value(groupTag.trim().isEmpty ? 'General' : groupTag.trim()),
+        description: Value(
+          trimmedDesc == null || trimmedDesc.isEmpty ? null : trimmedDesc,
+        ),
+        startDate: Value(startDate),
+        endDate: Value(endDate),
         colorValue: Value(colorValue),
         iconName: Value(iconName),
         isDefault: const Value(false),
+      ),
+    );
+  }
+
+  Future<int> updateCategory({
+    required int id,
+    required String name,
+    String groupTag = 'General',
+    String? description,
+    DateTime? startDate,
+    DateTime? endDate,
+    required int colorValue,
+    required String iconName,
+  }) {
+    final trimmedDesc = description?.trim();
+    return taskDao.updateCategory(
+      id,
+      TaskCategoriesCompanion(
+        name: Value(name.trim()),
+        groupTag: Value(groupTag.trim().isEmpty ? 'General' : groupTag.trim()),
+        description: Value(
+          trimmedDesc == null || trimmedDesc.isEmpty ? null : trimmedDesc,
+        ),
+        startDate: Value(startDate),
+        endDate: Value(endDate),
+        colorValue: Value(colorValue),
+        iconName: Value(iconName),
       ),
     );
   }
@@ -99,11 +137,15 @@ class TaskRepository {
     String? description,
     int? categoryId,
     TaskPriority priority = TaskPriority.medium,
+    TaskStatus status = TaskStatus.todo,
+    DateTime? startDate,
     DateTime? dueDate,
     DateTime? reminderAt,
     List<String> subtasks = const [],
   }) async {
     final cleanTitle = title.trim();
+    final isDone = status == TaskStatus.completed;
+    final now = DateTime.now();
     final taskId = await taskDao.insertTask(
       TasksCompanion.insert(
         title: cleanTitle,
@@ -112,12 +154,16 @@ class TaskRepository {
         ),
         categoryId: Value(categoryId),
         priority: Value(priority),
+        status: Value(status),
+        startDate: Value(startDate),
         dueDate: Value(dueDate),
         reminderAt: Value(reminderAt),
+        isCompleted: Value(isDone),
+        completedAt: Value(isDone ? now : null),
       ),
     );
 
-    if (reminderAt != null && reminderAt.isAfter(DateTime.now())) {
+    if (!isDone && reminderAt != null && reminderAt.isAfter(DateTime.now())) {
       final notifId = _notificationIdForTask(taskId);
       await taskDao.updateTask(
         taskId,
@@ -154,19 +200,24 @@ class TaskRepository {
     String? description,
     int? categoryId,
     TaskPriority priority = TaskPriority.medium,
+    TaskStatus? status,
+    DateTime? startDate,
     DateTime? dueDate,
     DateTime? reminderAt,
   }) async {
     final cleanTitle = title.trim();
+    final nextStatus = status ?? existing.status;
+    final nextCompleted = nextStatus == TaskStatus.completed;
     if (existing.notificationId != null) {
       await reminderScheduler.cancelReminder(existing.notificationId!);
     }
 
     int? nextNotifId;
-    if (!existing.isCompleted &&
+    if (!nextCompleted &&
         reminderAt != null &&
         reminderAt.isAfter(DateTime.now())) {
-      nextNotifId = existing.notificationId ?? _notificationIdForTask(existing.id);
+      nextNotifId =
+          existing.notificationId ?? _notificationIdForTask(existing.id);
       await reminderScheduler.scheduleTaskReminder(
         notificationId: nextNotifId,
         title: 'Task Reminder: $cleanTitle',
@@ -186,11 +237,39 @@ class TaskRepository {
         ),
         categoryId: Value(categoryId),
         priority: Value(priority),
+        status: Value(nextStatus),
+        isCompleted: Value(nextCompleted),
+        completedAt: Value(
+          nextCompleted ? (existing.completedAt ?? DateTime.now()) : null,
+        ),
+        startDate: Value(startDate),
         dueDate: Value(dueDate),
         reminderAt: Value(reminderAt),
         notificationId: Value(nextNotifId),
       ),
     );
+  }
+
+  Future<void> setTaskStatus(Task task, TaskStatus nextStatus) async {
+    await taskDao.updateTaskStatus(task.id, nextStatus);
+    final isDone = nextStatus == TaskStatus.completed;
+    if (isDone && task.notificationId != null) {
+      await reminderScheduler.cancelReminder(task.notificationId!);
+    } else if (!isDone &&
+        task.reminderAt != null &&
+        task.reminderAt!.isAfter(DateTime.now())) {
+      final notifId = task.notificationId ?? _notificationIdForTask(task.id);
+      await taskDao.updateTask(
+        task.id,
+        TasksCompanion(notificationId: Value(notifId)),
+      );
+      await reminderScheduler.scheduleTaskReminder(
+        notificationId: notifId,
+        title: 'Task Reminder: ${task.title}',
+        body: task.description ?? 'Scheduled reminder from Combo App',
+        scheduledAt: task.reminderAt!,
+      );
+    }
   }
 
   Future<void> toggleTaskCompletion(Task task) async {

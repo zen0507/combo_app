@@ -2325,6 +2325,51 @@ class $TaskCategoriesTable extends TaskCategories
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _groupTagMeta = const VerificationMeta(
+    'groupTag',
+  );
+  @override
+  late final GeneratedColumn<String> groupTag = GeneratedColumn<String>(
+    'group_tag',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('General'),
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+    'start_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endDate = GeneratedColumn<DateTime>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _iconNameMeta = const VerificationMeta(
     'iconName',
   );
@@ -2347,7 +2392,7 @@ class $TaskCategoriesTable extends TaskCategories
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0xFFE07A2F),
+    defaultValue: const Constant(0xFF5F33E1),
   );
   static const VerificationMeta _isDefaultMeta = const VerificationMeta(
     'isDefault',
@@ -2380,6 +2425,10 @@ class $TaskCategoriesTable extends TaskCategories
   List<GeneratedColumn> get $columns => [
     id,
     name,
+    groupTag,
+    description,
+    startDate,
+    endDate,
     iconName,
     colorValue,
     isDefault,
@@ -2407,6 +2456,33 @@ class $TaskCategoriesTable extends TaskCategories
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('group_tag')) {
+      context.handle(
+        _groupTagMeta,
+        groupTag.isAcceptableOrUnknown(data['group_tag']!, _groupTagMeta),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
     }
     if (data.containsKey('icon_name')) {
       context.handle(
@@ -2449,6 +2525,22 @@ class $TaskCategoriesTable extends TaskCategories
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      groupTag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_tag'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_date'],
+      ),
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}end_date'],
+      ),
       iconName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}icon_name'],
@@ -2477,6 +2569,10 @@ class $TaskCategoriesTable extends TaskCategories
 class TaskCategory extends DataClass implements Insertable<TaskCategory> {
   final int id;
   final String name;
+  final String groupTag;
+  final String? description;
+  final DateTime? startDate;
+  final DateTime? endDate;
   final String iconName;
   final int colorValue;
   final bool isDefault;
@@ -2484,6 +2580,10 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
   const TaskCategory({
     required this.id,
     required this.name,
+    required this.groupTag,
+    this.description,
+    this.startDate,
+    this.endDate,
     required this.iconName,
     required this.colorValue,
     required this.isDefault,
@@ -2494,6 +2594,16 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
+    map['group_tag'] = Variable<String>(groupTag);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    if (!nullToAbsent || startDate != null) {
+      map['start_date'] = Variable<DateTime>(startDate);
+    }
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<DateTime>(endDate);
+    }
     map['icon_name'] = Variable<String>(iconName);
     map['color_value'] = Variable<int>(colorValue);
     map['is_default'] = Variable<bool>(isDefault);
@@ -2505,6 +2615,16 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
     return TaskCategoriesCompanion(
       id: Value(id),
       name: Value(name),
+      groupTag: Value(groupTag),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      startDate: startDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
       iconName: Value(iconName),
       colorValue: Value(colorValue),
       isDefault: Value(isDefault),
@@ -2520,6 +2640,10 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
     return TaskCategory(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      groupTag: serializer.fromJson<String>(json['groupTag']),
+      description: serializer.fromJson<String?>(json['description']),
+      startDate: serializer.fromJson<DateTime?>(json['startDate']),
+      endDate: serializer.fromJson<DateTime?>(json['endDate']),
       iconName: serializer.fromJson<String>(json['iconName']),
       colorValue: serializer.fromJson<int>(json['colorValue']),
       isDefault: serializer.fromJson<bool>(json['isDefault']),
@@ -2532,6 +2656,10 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
+      'groupTag': serializer.toJson<String>(groupTag),
+      'description': serializer.toJson<String?>(description),
+      'startDate': serializer.toJson<DateTime?>(startDate),
+      'endDate': serializer.toJson<DateTime?>(endDate),
       'iconName': serializer.toJson<String>(iconName),
       'colorValue': serializer.toJson<int>(colorValue),
       'isDefault': serializer.toJson<bool>(isDefault),
@@ -2542,6 +2670,10 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
   TaskCategory copyWith({
     int? id,
     String? name,
+    String? groupTag,
+    Value<String?> description = const Value.absent(),
+    Value<DateTime?> startDate = const Value.absent(),
+    Value<DateTime?> endDate = const Value.absent(),
     String? iconName,
     int? colorValue,
     bool? isDefault,
@@ -2549,6 +2681,10 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
   }) => TaskCategory(
     id: id ?? this.id,
     name: name ?? this.name,
+    groupTag: groupTag ?? this.groupTag,
+    description: description.present ? description.value : this.description,
+    startDate: startDate.present ? startDate.value : this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
     iconName: iconName ?? this.iconName,
     colorValue: colorValue ?? this.colorValue,
     isDefault: isDefault ?? this.isDefault,
@@ -2558,6 +2694,12 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
     return TaskCategory(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      groupTag: data.groupTag.present ? data.groupTag.value : this.groupTag,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
       iconName: data.iconName.present ? data.iconName.value : this.iconName,
       colorValue: data.colorValue.present
           ? data.colorValue.value
@@ -2572,6 +2714,10 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
     return (StringBuffer('TaskCategory(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('groupTag: $groupTag, ')
+          ..write('description: $description, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
           ..write('iconName: $iconName, ')
           ..write('colorValue: $colorValue, ')
           ..write('isDefault: $isDefault, ')
@@ -2581,14 +2727,28 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, iconName, colorValue, isDefault, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    groupTag,
+    description,
+    startDate,
+    endDate,
+    iconName,
+    colorValue,
+    isDefault,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is TaskCategory &&
           other.id == this.id &&
           other.name == this.name &&
+          other.groupTag == this.groupTag &&
+          other.description == this.description &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
           other.iconName == this.iconName &&
           other.colorValue == this.colorValue &&
           other.isDefault == this.isDefault &&
@@ -2598,6 +2758,10 @@ class TaskCategory extends DataClass implements Insertable<TaskCategory> {
 class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
   final Value<int> id;
   final Value<String> name;
+  final Value<String> groupTag;
+  final Value<String?> description;
+  final Value<DateTime?> startDate;
+  final Value<DateTime?> endDate;
   final Value<String> iconName;
   final Value<int> colorValue;
   final Value<bool> isDefault;
@@ -2605,6 +2769,10 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
   const TaskCategoriesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.groupTag = const Value.absent(),
+    this.description = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
     this.iconName = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.isDefault = const Value.absent(),
@@ -2613,6 +2781,10 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
   TaskCategoriesCompanion.insert({
     this.id = const Value.absent(),
     required String name,
+    this.groupTag = const Value.absent(),
+    this.description = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
     this.iconName = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.isDefault = const Value.absent(),
@@ -2621,6 +2793,10 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
   static Insertable<TaskCategory> custom({
     Expression<int>? id,
     Expression<String>? name,
+    Expression<String>? groupTag,
+    Expression<String>? description,
+    Expression<DateTime>? startDate,
+    Expression<DateTime>? endDate,
     Expression<String>? iconName,
     Expression<int>? colorValue,
     Expression<bool>? isDefault,
@@ -2629,6 +2805,10 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (groupTag != null) 'group_tag': groupTag,
+      if (description != null) 'description': description,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
       if (iconName != null) 'icon_name': iconName,
       if (colorValue != null) 'color_value': colorValue,
       if (isDefault != null) 'is_default': isDefault,
@@ -2639,6 +2819,10 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
   TaskCategoriesCompanion copyWith({
     Value<int>? id,
     Value<String>? name,
+    Value<String>? groupTag,
+    Value<String?>? description,
+    Value<DateTime?>? startDate,
+    Value<DateTime?>? endDate,
     Value<String>? iconName,
     Value<int>? colorValue,
     Value<bool>? isDefault,
@@ -2647,6 +2831,10 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
     return TaskCategoriesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
+      groupTag: groupTag ?? this.groupTag,
+      description: description ?? this.description,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
       iconName: iconName ?? this.iconName,
       colorValue: colorValue ?? this.colorValue,
       isDefault: isDefault ?? this.isDefault,
@@ -2662,6 +2850,18 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (groupTag.present) {
+      map['group_tag'] = Variable<String>(groupTag.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<DateTime>(endDate.value);
     }
     if (iconName.present) {
       map['icon_name'] = Variable<String>(iconName.value);
@@ -2683,6 +2883,10 @@ class TaskCategoriesCompanion extends UpdateCompanion<TaskCategory> {
     return (StringBuffer('TaskCategoriesCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('groupTag: $groupTag, ')
+          ..write('description: $description, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
           ..write('iconName: $iconName, ')
           ..write('colorValue: $colorValue, ')
           ..write('isDefault: $isDefault, ')
@@ -2758,6 +2962,27 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         requiredDuringInsert: false,
         defaultValue: const Constant('medium'),
       ).withConverter<TaskPriority>($TasksTable.$converterpriority);
+  @override
+  late final GeneratedColumnWithTypeConverter<TaskStatus, String> status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('todo'),
+      ).withConverter<TaskStatus>($TasksTable.$converterstatus);
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+    'start_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _dueDateMeta = const VerificationMeta(
     'dueDate',
   );
@@ -2848,6 +3073,8 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     description,
     categoryId,
     priority,
+    status,
+    startDate,
     dueDate,
     reminderAt,
     notificationId,
@@ -2892,6 +3119,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       context.handle(
         _categoryIdMeta,
         categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
       );
     }
     if (data.containsKey('due_date')) {
@@ -2976,6 +3209,16 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
           data['${effectivePrefix}priority'],
         )!,
       ),
+      status: $TasksTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_date'],
+      ),
       dueDate: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}due_date'],
@@ -3014,6 +3257,8 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
 
   static JsonTypeConverter2<TaskPriority, String, String> $converterpriority =
       const EnumNameConverter<TaskPriority>(TaskPriority.values);
+  static JsonTypeConverter2<TaskStatus, String, String> $converterstatus =
+      const EnumNameConverter<TaskStatus>(TaskStatus.values);
 }
 
 class Task extends DataClass implements Insertable<Task> {
@@ -3022,6 +3267,8 @@ class Task extends DataClass implements Insertable<Task> {
   final String? description;
   final int? categoryId;
   final TaskPriority priority;
+  final TaskStatus status;
+  final DateTime? startDate;
   final DateTime? dueDate;
   final DateTime? reminderAt;
   final int? notificationId;
@@ -3035,6 +3282,8 @@ class Task extends DataClass implements Insertable<Task> {
     this.description,
     this.categoryId,
     required this.priority,
+    required this.status,
+    this.startDate,
     this.dueDate,
     this.reminderAt,
     this.notificationId,
@@ -3058,6 +3307,14 @@ class Task extends DataClass implements Insertable<Task> {
       map['priority'] = Variable<String>(
         $TasksTable.$converterpriority.toSql(priority),
       );
+    }
+    {
+      map['status'] = Variable<String>(
+        $TasksTable.$converterstatus.toSql(status),
+      );
+    }
+    if (!nullToAbsent || startDate != null) {
+      map['start_date'] = Variable<DateTime>(startDate);
     }
     if (!nullToAbsent || dueDate != null) {
       map['due_date'] = Variable<DateTime>(dueDate);
@@ -3088,6 +3345,10 @@ class Task extends DataClass implements Insertable<Task> {
           ? const Value.absent()
           : Value(categoryId),
       priority: Value(priority),
+      status: Value(status),
+      startDate: startDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startDate),
       dueDate: dueDate == null && nullToAbsent
           ? const Value.absent()
           : Value(dueDate),
@@ -3119,6 +3380,10 @@ class Task extends DataClass implements Insertable<Task> {
       priority: $TasksTable.$converterpriority.fromJson(
         serializer.fromJson<String>(json['priority']),
       ),
+      status: $TasksTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      startDate: serializer.fromJson<DateTime?>(json['startDate']),
       dueDate: serializer.fromJson<DateTime?>(json['dueDate']),
       reminderAt: serializer.fromJson<DateTime?>(json['reminderAt']),
       notificationId: serializer.fromJson<int?>(json['notificationId']),
@@ -3139,6 +3404,10 @@ class Task extends DataClass implements Insertable<Task> {
       'priority': serializer.toJson<String>(
         $TasksTable.$converterpriority.toJson(priority),
       ),
+      'status': serializer.toJson<String>(
+        $TasksTable.$converterstatus.toJson(status),
+      ),
+      'startDate': serializer.toJson<DateTime?>(startDate),
       'dueDate': serializer.toJson<DateTime?>(dueDate),
       'reminderAt': serializer.toJson<DateTime?>(reminderAt),
       'notificationId': serializer.toJson<int?>(notificationId),
@@ -3155,6 +3424,8 @@ class Task extends DataClass implements Insertable<Task> {
     Value<String?> description = const Value.absent(),
     Value<int?> categoryId = const Value.absent(),
     TaskPriority? priority,
+    TaskStatus? status,
+    Value<DateTime?> startDate = const Value.absent(),
     Value<DateTime?> dueDate = const Value.absent(),
     Value<DateTime?> reminderAt = const Value.absent(),
     Value<int?> notificationId = const Value.absent(),
@@ -3168,6 +3439,8 @@ class Task extends DataClass implements Insertable<Task> {
     description: description.present ? description.value : this.description,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     priority: priority ?? this.priority,
+    status: status ?? this.status,
+    startDate: startDate.present ? startDate.value : this.startDate,
     dueDate: dueDate.present ? dueDate.value : this.dueDate,
     reminderAt: reminderAt.present ? reminderAt.value : this.reminderAt,
     notificationId: notificationId.present
@@ -3189,6 +3462,8 @@ class Task extends DataClass implements Insertable<Task> {
           ? data.categoryId.value
           : this.categoryId,
       priority: data.priority.present ? data.priority.value : this.priority,
+      status: data.status.present ? data.status.value : this.status,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
       dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
       reminderAt: data.reminderAt.present
           ? data.reminderAt.value
@@ -3215,6 +3490,8 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('description: $description, ')
           ..write('categoryId: $categoryId, ')
           ..write('priority: $priority, ')
+          ..write('status: $status, ')
+          ..write('startDate: $startDate, ')
           ..write('dueDate: $dueDate, ')
           ..write('reminderAt: $reminderAt, ')
           ..write('notificationId: $notificationId, ')
@@ -3233,6 +3510,8 @@ class Task extends DataClass implements Insertable<Task> {
     description,
     categoryId,
     priority,
+    status,
+    startDate,
     dueDate,
     reminderAt,
     notificationId,
@@ -3250,6 +3529,8 @@ class Task extends DataClass implements Insertable<Task> {
           other.description == this.description &&
           other.categoryId == this.categoryId &&
           other.priority == this.priority &&
+          other.status == this.status &&
+          other.startDate == this.startDate &&
           other.dueDate == this.dueDate &&
           other.reminderAt == this.reminderAt &&
           other.notificationId == this.notificationId &&
@@ -3265,6 +3546,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String?> description;
   final Value<int?> categoryId;
   final Value<TaskPriority> priority;
+  final Value<TaskStatus> status;
+  final Value<DateTime?> startDate;
   final Value<DateTime?> dueDate;
   final Value<DateTime?> reminderAt;
   final Value<int?> notificationId;
@@ -3278,6 +3561,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.description = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.priority = const Value.absent(),
+    this.status = const Value.absent(),
+    this.startDate = const Value.absent(),
     this.dueDate = const Value.absent(),
     this.reminderAt = const Value.absent(),
     this.notificationId = const Value.absent(),
@@ -3292,6 +3577,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.description = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.priority = const Value.absent(),
+    this.status = const Value.absent(),
+    this.startDate = const Value.absent(),
     this.dueDate = const Value.absent(),
     this.reminderAt = const Value.absent(),
     this.notificationId = const Value.absent(),
@@ -3306,6 +3593,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? description,
     Expression<int>? categoryId,
     Expression<String>? priority,
+    Expression<String>? status,
+    Expression<DateTime>? startDate,
     Expression<DateTime>? dueDate,
     Expression<DateTime>? reminderAt,
     Expression<int>? notificationId,
@@ -3320,6 +3609,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (description != null) 'description': description,
       if (categoryId != null) 'category_id': categoryId,
       if (priority != null) 'priority': priority,
+      if (status != null) 'status': status,
+      if (startDate != null) 'start_date': startDate,
       if (dueDate != null) 'due_date': dueDate,
       if (reminderAt != null) 'reminder_at': reminderAt,
       if (notificationId != null) 'notification_id': notificationId,
@@ -3336,6 +3627,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<String?>? description,
     Value<int?>? categoryId,
     Value<TaskPriority>? priority,
+    Value<TaskStatus>? status,
+    Value<DateTime?>? startDate,
     Value<DateTime?>? dueDate,
     Value<DateTime?>? reminderAt,
     Value<int?>? notificationId,
@@ -3350,6 +3643,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       description: description ?? this.description,
       categoryId: categoryId ?? this.categoryId,
       priority: priority ?? this.priority,
+      status: status ?? this.status,
+      startDate: startDate ?? this.startDate,
       dueDate: dueDate ?? this.dueDate,
       reminderAt: reminderAt ?? this.reminderAt,
       notificationId: notificationId ?? this.notificationId,
@@ -3379,6 +3674,14 @@ class TasksCompanion extends UpdateCompanion<Task> {
       map['priority'] = Variable<String>(
         $TasksTable.$converterpriority.toSql(priority.value),
       );
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $TasksTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
     }
     if (dueDate.present) {
       map['due_date'] = Variable<DateTime>(dueDate.value);
@@ -3412,6 +3715,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('description: $description, ')
           ..write('categoryId: $categoryId, ')
           ..write('priority: $priority, ')
+          ..write('status: $status, ')
+          ..write('startDate: $startDate, ')
           ..write('dueDate: $dueDate, ')
           ..write('reminderAt: $reminderAt, ')
           ..write('notificationId: $notificationId, ')
@@ -5827,6 +6132,10 @@ typedef $$TaskCategoriesTableCreateCompanionBuilder =
     TaskCategoriesCompanion Function({
       Value<int> id,
       required String name,
+      Value<String> groupTag,
+      Value<String?> description,
+      Value<DateTime?> startDate,
+      Value<DateTime?> endDate,
       Value<String> iconName,
       Value<int> colorValue,
       Value<bool> isDefault,
@@ -5836,6 +6145,10 @@ typedef $$TaskCategoriesTableUpdateCompanionBuilder =
     TaskCategoriesCompanion Function({
       Value<int> id,
       Value<String> name,
+      Value<String> groupTag,
+      Value<String?> description,
+      Value<DateTime?> startDate,
+      Value<DateTime?> endDate,
       Value<String> iconName,
       Value<int> colorValue,
       Value<bool> isDefault,
@@ -5886,6 +6199,26 @@ class $$TaskCategoriesTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupTag => $composableBuilder(
+    column: $table.groupTag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5954,6 +6287,26 @@ class $$TaskCategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get groupTag => $composableBuilder(
+    column: $table.groupTag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get iconName => $composableBuilder(
     column: $table.iconName,
     builder: (column) => ColumnOrderings(column),
@@ -5989,6 +6342,20 @@ class $$TaskCategoriesTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get groupTag =>
+      $composableBuilder(column: $table.groupTag, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
 
   GeneratedColumn<String> get iconName =>
       $composableBuilder(column: $table.iconName, builder: (column) => column);
@@ -6062,6 +6429,10 @@ class $$TaskCategoriesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String> groupTag = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<DateTime?> startDate = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
                 Value<String> iconName = const Value.absent(),
                 Value<int> colorValue = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
@@ -6069,6 +6440,10 @@ class $$TaskCategoriesTableTableManager
               }) => TaskCategoriesCompanion(
                 id: id,
                 name: name,
+                groupTag: groupTag,
+                description: description,
+                startDate: startDate,
+                endDate: endDate,
                 iconName: iconName,
                 colorValue: colorValue,
                 isDefault: isDefault,
@@ -6078,6 +6453,10 @@ class $$TaskCategoriesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String name,
+                Value<String> groupTag = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<DateTime?> startDate = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
                 Value<String> iconName = const Value.absent(),
                 Value<int> colorValue = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
@@ -6085,6 +6464,10 @@ class $$TaskCategoriesTableTableManager
               }) => TaskCategoriesCompanion.insert(
                 id: id,
                 name: name,
+                groupTag: groupTag,
+                description: description,
+                startDate: startDate,
+                endDate: endDate,
                 iconName: iconName,
                 colorValue: colorValue,
                 isDefault: isDefault,
@@ -6154,6 +6537,8 @@ typedef $$TasksTableCreateCompanionBuilder =
       Value<String?> description,
       Value<int?> categoryId,
       Value<TaskPriority> priority,
+      Value<TaskStatus> status,
+      Value<DateTime?> startDate,
       Value<DateTime?> dueDate,
       Value<DateTime?> reminderAt,
       Value<int?> notificationId,
@@ -6169,6 +6554,8 @@ typedef $$TasksTableUpdateCompanionBuilder =
       Value<String?> description,
       Value<int?> categoryId,
       Value<TaskPriority> priority,
+      Value<TaskStatus> status,
+      Value<DateTime?> startDate,
       Value<DateTime?> dueDate,
       Value<DateTime?> reminderAt,
       Value<int?> notificationId,
@@ -6246,6 +6633,17 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
   get priority => $composableBuilder(
     column: $table.priority,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TaskStatus, TaskStatus, String> get status =>
+      $composableBuilder(
+        column: $table.status,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<DateTime> get dueDate => $composableBuilder(
@@ -6361,6 +6759,16 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get dueDate => $composableBuilder(
     column: $table.dueDate,
     builder: (column) => ColumnOrderings(column),
@@ -6442,6 +6850,12 @@ class $$TasksTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<TaskPriority, String> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<TaskStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
 
   GeneratedColumn<DateTime> get dueDate =>
       $composableBuilder(column: $table.dueDate, builder: (column) => column);
@@ -6554,6 +6968,8 @@ class $$TasksTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<int?> categoryId = const Value.absent(),
                 Value<TaskPriority> priority = const Value.absent(),
+                Value<TaskStatus> status = const Value.absent(),
+                Value<DateTime?> startDate = const Value.absent(),
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<DateTime?> reminderAt = const Value.absent(),
                 Value<int?> notificationId = const Value.absent(),
@@ -6567,6 +6983,8 @@ class $$TasksTableTableManager
                 description: description,
                 categoryId: categoryId,
                 priority: priority,
+                status: status,
+                startDate: startDate,
                 dueDate: dueDate,
                 reminderAt: reminderAt,
                 notificationId: notificationId,
@@ -6582,6 +7000,8 @@ class $$TasksTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<int?> categoryId = const Value.absent(),
                 Value<TaskPriority> priority = const Value.absent(),
+                Value<TaskStatus> status = const Value.absent(),
+                Value<DateTime?> startDate = const Value.absent(),
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<DateTime?> reminderAt = const Value.absent(),
                 Value<int?> notificationId = const Value.absent(),
@@ -6595,6 +7015,8 @@ class $$TasksTableTableManager
                 description: description,
                 categoryId: categoryId,
                 priority: priority,
+                status: status,
+                startDate: startDate,
                 dueDate: dueDate,
                 reminderAt: reminderAt,
                 notificationId: notificationId,

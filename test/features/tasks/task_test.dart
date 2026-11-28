@@ -41,7 +41,7 @@ class _FakeReminderScheduler implements TaskReminderScheduler {
 
 void main() {
   test(
-      'TaskRepository creates task with reminder, schedules, and cancels on complete',
+      'TaskRepository creates task with reminder, schedules, updates status, and cancels on complete',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
@@ -56,6 +56,8 @@ void main() {
     final taskId = await repo.createTask(
       title: 'Submit tax report',
       priority: TaskPriority.urgent,
+      status: TaskStatus.inProgress,
+      startDate: DateTime.now(),
       dueDate: futureReminder,
       reminderAt: futureReminder,
       subtasks: const ['Gather receipts', 'Export summary'],
@@ -65,14 +67,18 @@ void main() {
 
     final task = await db.taskDao.getTaskById(taskId);
     expect(task, isNotNull);
-    await repo.toggleTaskCompletion(task!);
+    expect(task!.status, TaskStatus.inProgress);
+
+    await repo.toggleTaskCompletion(task);
     expect(scheduler.cancelledIds.length, 1);
 
     final completedList = await repo.watchTasks(isCompleted: true).first;
     expect(completedList.length, 1);
+    expect(completedList.first.task.status, TaskStatus.completed);
   });
 
-  testWidgets('TasksScreen creates a task and moves it to Completed',
+  testWidgets(
+      'TasksScreen renders Dashboard, creates a Project & Task, updates status, and moves to Completed',
       (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
 
@@ -88,6 +94,56 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // 1. Dashboard renders progress banner + default projects
+    expect(find.text("Today's Tasks"), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Task Groups'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Task Groups'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Office Project'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Office Project'), findsOneWidget);
+
+    // 2. Create a custom Project
+    await tester.scrollUntilVisible(
+      find.text('+ Project'),
+      -150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('+ Project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Project'), findsWidgets);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Project Name'),
+      'Flutter Redesign',
+    );
+    await tester.tap(find.text('Add Project').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Flutter Redesign'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Flutter Redesign'), findsOneWidget);
+
+    // 3. Navigate back up to Progress Banner and open Today's Tasks schedule
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('tasks_view_schedule_btn')),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('tasks_view_schedule_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('All'), findsWidgets);
+    expect(find.text('In Progress'), findsOneWidget);
+
+    // 4. Create a new Task from the dedicated Add Task screen
     await tester.tap(find.byKey(const Key('tasks_full_editor_btn')));
     await tester.pumpAndSettle();
 
@@ -95,19 +151,22 @@ void main() {
       find.widgetWithText(TextFormField, 'Task Title'),
       'Buy groceries',
     );
-    await tester.ensureVisible(find.text('Save Task'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Task'));
     await tester.pumpAndSettle();
 
     expect(find.text('Buy groceries'), findsOneWidget);
-    expect(find.text('1 left'), findsOneWidget);
+    expect(find.text('To-do'), findsOneWidget);
 
+    // 5. Toggle Checkbox -> Completed
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
 
-    expect(find.text('0 left'), findsOneWidget);
-    expect(find.text('Buy groceries'), findsOneWidget);
+    expect(find.text('Completed'), findsWidgets);
+
+    // 6. Navigate back to Dashboard -> progress card reflects 100% completion
+    await tester.tap(find.byTooltip('Back to Tasks Overview'));
+    await tester.pumpAndSettle();
+    expect(find.text('100%'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

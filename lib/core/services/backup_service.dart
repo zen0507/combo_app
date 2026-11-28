@@ -195,6 +195,10 @@ class BackupService {
           .map((c) => {
                 'id': c.id,
                 'name': c.name,
+                'groupTag': c.groupTag,
+                'description': c.description,
+                'startDate': c.startDate?.toIso8601String(),
+                'endDate': c.endDate?.toIso8601String(),
                 'iconName': c.iconName,
                 'colorValue': c.colorValue,
                 'isDefault': c.isDefault,
@@ -208,6 +212,8 @@ class BackupService {
                 'description': t.description,
                 'categoryId': t.categoryId,
                 'priority': t.priority.name,
+                'status': t.status.name,
+                'startDate': t.startDate?.toIso8601String(),
                 'dueDate': t.dueDate?.toIso8601String(),
                 'reminderAt': t.reminderAt?.toIso8601String(),
                 'notificationId': t.notificationId,
@@ -448,8 +454,20 @@ class BackupService {
               TaskCategoriesCompanion.insert(
                 id: Value(c['id'] as int),
                 name: c['name'] as String,
+                groupTag: Value(c['groupTag'] as String? ?? 'General'),
+                description: Value(c['description'] as String?),
+                startDate: Value(
+                  c['startDate'] != null
+                      ? DateTime.parse(c['startDate'] as String)
+                      : null,
+                ),
+                endDate: Value(
+                  c['endDate'] != null
+                      ? DateTime.parse(c['endDate'] as String)
+                      : null,
+                ),
                 iconName: Value(c['iconName'] as String? ?? 'check_circle'),
-                colorValue: Value(c['colorValue'] as int? ?? 0xFFE07A2F),
+                colorValue: Value(c['colorValue'] as int? ?? 0xFF5F33E1),
                 isDefault: Value(c['isDefault'] as bool? ?? false),
                 createdAt: Value(DateTime.parse(c['createdAt'] as String)),
               ),
@@ -457,6 +475,11 @@ class BackupService {
       }
 
       for (final t in tasks) {
+        final restoredCompleted = t['isCompleted'] as bool? ?? false;
+        final rawStatus = t['status'] as String?;
+        final restoredStatus = rawStatus != null
+            ? TaskStatus.values.byName(rawStatus)
+            : (restoredCompleted ? TaskStatus.completed : TaskStatus.todo);
         await db.into(db.tasks).insert(
               TasksCompanion.insert(
                 id: Value(t['id'] as int),
@@ -467,6 +490,12 @@ class BackupService {
                   TaskPriority.values.byName(
                     t['priority'] as String? ?? 'medium',
                   ),
+                ),
+                status: Value(restoredStatus),
+                startDate: Value(
+                  t['startDate'] != null
+                      ? DateTime.parse(t['startDate'] as String)
+                      : null,
                 ),
                 dueDate: Value(
                   t['dueDate'] != null
@@ -479,7 +508,7 @@ class BackupService {
                       : null,
                 ),
                 notificationId: Value(t['notificationId'] as int?),
-                isCompleted: Value(t['isCompleted'] as bool? ?? false),
+                isCompleted: Value(restoredCompleted),
                 completedAt: Value(
                   t['completedAt'] != null
                       ? DateTime.parse(t['completedAt'] as String)

@@ -144,12 +144,42 @@ void main() {
     await tester.tap(find.byIcon(Icons.chevron_left));
     await tester.pumpAndSettle();
 
-    // 4. Tasks (Quick add + Today / Upcoming / Completed)
+    // 4. Tasks (Purple Dashboard -> Add Project -> Add Task -> Today's Tasks -> Back)
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();
-    expect(find.text('Today'), findsWidgets);
+    expect(find.byKey(const Key('tasks_view_schedule_btn')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Task Groups'),
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Task Groups'), findsOneWidget);
+    await tester.tap(find.text('+ Project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Project'), findsWidgets);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
-    // 5. Settings
+    await tester.tap(find.byKey(const Key('tasks_full_editor_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Task'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('tasks_view_schedule_btn')),
+      -200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const Key('tasks_view_schedule_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text("Today's Tasks"), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to Tasks Overview'));
+    await tester.pumpAndSettle();
+
+    // 5. Settings (via Home top bar)
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Security, Settings & Backup'));
     await tester.pumpAndSettle();
     expect(find.text('Settings & Backup'), findsOneWidget);

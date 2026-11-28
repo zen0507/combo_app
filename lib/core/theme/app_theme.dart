@@ -80,7 +80,7 @@ class AppTheme {
   static const Color vaultAccent = Color(0xFF9A5B00);
   static const Color financeIncome = Color(0xFF1E6042);
   static const Color financeExpense = Color(0xFFBA1A1A);
-  static const Color taskAccent = Color(0xFFA83328);
+  static const Color taskAccent = Color(0xFF5F33E1);
 
   static ModulePalette homePalette(Brightness brightness) {
     if (brightness == Brightness.dark) {
@@ -160,25 +160,25 @@ class AppTheme {
   static ModulePalette tasksPalette(Brightness brightness) {
     if (brightness == Brightness.dark) {
       return const ModulePalette(
-        primary: Color(0xFFFFB4AB),
-        onPrimary: Color(0xFF690005),
-        primaryContainer: Color(0xFFC6463A),
-        container: Color(0xFF6B1E18),
-        onContainer: Color(0xFFFBDAD6),
-        surface: Color(0xFF181111),
-        surfaceLow: Color(0xFF241918),
-        outlineVariant: Color(0xFF4D3431),
+        primary: Color(0xFFBBA8FF),
+        onPrimary: Color(0xFF28116B),
+        primaryContainer: Color(0xFF5F33E1),
+        container: Color(0xFF3E248C),
+        onContainer: Color(0xFFEDE8FF),
+        surface: Color(0xFF13111C),
+        surfaceLow: Color(0xFF1D192B),
+        outlineVariant: Color(0xFF3A3256),
       );
     }
     return const ModulePalette(
-      primary: Color(0xFFA83328),
+      primary: Color(0xFF5F33E1),
       onPrimary: Color(0xFFFFFFFF),
-      primaryContainer: Color(0xFFC6463A),
-      container: Color(0xFFFBDAD6),
-      onContainer: Color(0xFF611710),
-      surface: Color(0xFFFFF8F6),
-      surfaceLow: Color(0xFFFAECE9),
-      outlineVariant: Color(0xFFE7C8C3),
+      primaryContainer: Color(0xFF6E42E5),
+      container: Color(0xFFEDE8FF),
+      onContainer: Color(0xFF33148E),
+      surface: Color(0xFFF8F6FF),
+      surfaceLow: Color(0xFFF1EDFF),
+      outlineVariant: Color(0xFFE4DDFB),
     );
   }
 

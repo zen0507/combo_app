@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration {
@@ -56,9 +56,17 @@ class AppDatabase extends _$AppDatabase {
         await _seedDefaults();
       },
       onUpgrade: (Migrator m, int from, int to) async {
-        // Explicit versioned migration path for future schema evolutions.
-        // Example:
-        // if (from < 2) { ... }
+        if (from < 2) {
+          await m.addColumn(taskCategories, taskCategories.groupTag);
+          await m.addColumn(taskCategories, taskCategories.description);
+          await m.addColumn(taskCategories, taskCategories.startDate);
+          await m.addColumn(taskCategories, taskCategories.endDate);
+          await m.addColumn(tasks, tasks.status);
+          await m.addColumn(tasks, tasks.startDate);
+          await customStatement(
+            "UPDATE tasks SET status = 'completed' WHERE is_completed = 1",
+          );
+        }
       },
     );
   }
@@ -156,30 +164,38 @@ class AppDatabase extends _$AppDatabase {
         await into(financeCategories).insert(category);
       }
 
-      // Seed default Task categories
+      // Seed default Task groups / projects
       final defaultTaskCategories = [
         TaskCategoriesCompanion.insert(
-          name: 'Personal',
-          iconName: const Value('person'),
-          colorValue: const Value(0xFF1D5D9B),
-          isDefault: const Value(true),
-        ),
-        TaskCategoriesCompanion.insert(
-          name: 'Work',
+          name: 'Office Project',
+          groupTag: const Value('Work'),
+          description: const Value('Work deliverables, meetings, and milestones'),
           iconName: const Value('work_outline'),
-          colorValue: const Value(0xFFE07A2F),
+          colorValue: const Value(0xFFF43F5E),
           isDefault: const Value(true),
         ),
         TaskCategoriesCompanion.insert(
-          name: 'Finance',
+          name: 'Personal Project',
+          groupTag: const Value('Personal'),
+          description: const Value('Home routines, personal goals, and errands'),
+          iconName: const Value('person'),
+          colorValue: const Value(0xFF7C3AED),
+          isDefault: const Value(true),
+        ),
+        TaskCategoriesCompanion.insert(
+          name: 'Daily Study',
+          groupTag: const Value('Study'),
+          description: const Value('Reading, courses, and skill practice'),
+          iconName: const Value('menu_book'),
+          colorValue: const Value(0xFFF97316),
+          isDefault: const Value(true),
+        ),
+        TaskCategoriesCompanion.insert(
+          name: 'Finance & Bills',
+          groupTag: const Value('Finance'),
+          description: const Value('Bill payments, budgets, and tax filings'),
           iconName: const Value('account_balance_wallet'),
-          colorValue: const Value(0xFF1B8A5A),
-          isDefault: const Value(true),
-        ),
-        TaskCategoriesCompanion.insert(
-          name: 'Errands',
-          iconName: const Value('shopping_cart'),
-          colorValue: const Value(0xFF8E24AA),
+          colorValue: const Value(0xFF0EA5E9),
           isDefault: const Value(true),
         ),
       ];

@@ -8,17 +8,28 @@ enum TaskPriority {
   urgent,
 }
 
-/// Categories for organizing tasks.
+/// Workflow status for tasks.
+enum TaskStatus {
+  todo,
+  inProgress,
+  completed,
+}
+
+/// Categories / Projects for organizing tasks.
 class TaskCategories extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 60)();
+  TextColumn get groupTag => text().withDefault(const Constant('General'))();
+  TextColumn get description => text().nullable()();
+  DateTimeColumn get startDate => dateTime().nullable()();
+  DateTimeColumn get endDate => dateTime().nullable()();
   TextColumn get iconName => text().withDefault(const Constant('check_circle'))();
-  IntColumn get colorValue => integer().withDefault(const Constant(0xFFE07A2F))();
+  IntColumn get colorValue => integer().withDefault(const Constant(0xFF5F33E1))();
   BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
-/// Main task entries with deadlines, priorities, reminders, and completion tracking.
+/// Main task entries with deadlines, priorities, reminders, status, and completion tracking.
 class Tasks extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text().withLength(min: 1, max: 160)();
@@ -30,6 +41,9 @@ class Tasks extends Table {
       )();
   TextColumn get priority =>
       textEnum<TaskPriority>().withDefault(const Constant('medium'))();
+  TextColumn get status =>
+      textEnum<TaskStatus>().withDefault(const Constant('todo'))();
+  DateTimeColumn get startDate => dateTime().nullable()();
   DateTimeColumn get dueDate => dateTime().nullable()();
   DateTimeColumn get reminderAt => dateTime().nullable()();
   IntColumn get notificationId => integer().nullable()();

@@ -52,6 +52,10 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
     return into(taskCategories).insert(entry);
   }
 
+  Future<int> updateCategory(int id, TaskCategoriesCompanion entry) {
+    return (update(taskCategories)..where((t) => t.id.equals(id))).write(entry);
+  }
+
   Future<int> deleteCategory(int id) {
     return (delete(taskCategories)..where((t) => t.id.equals(id))).go();
   }
@@ -150,7 +154,21 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
     return (update(tasks)..where((t) => t.id.equals(id))).write(
       TasksCompanion(
         isCompleted: Value(isCompleted),
+        status: Value(isCompleted ? TaskStatus.completed : TaskStatus.todo),
         completedAt: Value(isCompleted ? now : null),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  Future<int> updateTaskStatus(int id, TaskStatus status) {
+    final now = DateTime.now();
+    final isDone = status == TaskStatus.completed;
+    return (update(tasks)..where((t) => t.id.equals(id))).write(
+      TasksCompanion(
+        status: Value(status),
+        isCompleted: Value(isDone),
+        completedAt: Value(isDone ? now : null),
         updatedAt: Value(now),
       ),
     );
