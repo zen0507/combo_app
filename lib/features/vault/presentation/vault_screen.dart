@@ -50,32 +50,6 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       appBar: ComboTopBar(
         title: 'Vault',
         palette: palette,
-        extraActions: [
-          IconButton(
-            tooltip: filter.isGridView ? 'List View' : 'Grid View',
-            icon: Icon(
-              filter.isGridView
-                  ? Icons.view_list_outlined
-                  : Icons.grid_view_outlined,
-            ),
-            onPressed: () =>
-                ref.read(vaultFilterProvider.notifier).toggleGridView(),
-          ),
-          IconButton(
-            tooltip: 'New Folder',
-            icon: const Icon(Icons.create_new_folder_outlined),
-            onPressed: _showCreateFolderDialog,
-          ),
-          if (prefs.vaultLockEnabled && isUnlocked)
-            IconButton(
-              tooltip: 'Lock Vault',
-              icon: const Icon(Icons.lock_outline),
-              onPressed: () {
-                ref.read(vaultRepositoryProvider).clearPreviewCache();
-                ref.read(vaultUnlockedProvider.notifier).lock();
-              },
-            ),
-        ],
       ),
       body: needsUnlock
           ? PinLockView(
@@ -88,9 +62,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
             )
           : Column(
               children: [
-                // Stats + Search
+                // Stats + Tools + Search
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                   child: Column(
                     children: [
                       statsAsync.maybeWhen(
@@ -99,27 +73,71 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                             Icon(
                               Icons.enhanced_encryption_outlined,
                               size: 16,
-                              color: AppTheme.vaultAccent,
+                              color: palette.primary,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              '${stats.totalItems} items • ${AppFormatters.fileSize(stats.totalBytes)}',
-                              style: Theme.of(context).textTheme.bodySmall,
+                            Expanded(
+                              child: Text(
+                                '${stats.totalItems} items · ${AppFormatters.fileSize(stats.totalBytes)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                             ),
-                            const Spacer(),
-                            if (stats.favouriteCount > 0)
-                              Text(
-                                '${stats.favouriteCount} starred',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(fontWeight: FontWeight.w600),
+                            IconButton(
+                              tooltip:
+                                  filter.isGridView ? 'List View' : 'Grid View',
+                              constraints: const BoxConstraints.tightFor(
+                                width: 34,
+                                height: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              icon: Icon(
+                                filter.isGridView
+                                    ? Icons.view_list_outlined
+                                    : Icons.grid_view_outlined,
+                                size: 20,
+                              ),
+                              onPressed: () => ref
+                                  .read(vaultFilterProvider.notifier)
+                                  .toggleGridView(),
+                            ),
+                            IconButton(
+                              tooltip: 'New Folder',
+                              constraints: const BoxConstraints.tightFor(
+                                width: 34,
+                                height: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(
+                                Icons.create_new_folder_outlined,
+                                size: 20,
+                              ),
+                              onPressed: _showCreateFolderDialog,
+                            ),
+                            if (prefs.vaultLockEnabled && isUnlocked)
+                              IconButton(
+                                tooltip: 'Lock Vault',
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 34,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                icon: const Icon(Icons.lock_outline, size: 20),
+                                onPressed: () {
+                                  ref
+                                      .read(vaultRepositoryProvider)
+                                      .clearPreviewCache();
+                                  ref
+                                      .read(vaultUnlockedProvider.notifier)
+                                      .lock();
+                                },
                               ),
                           ],
                         ),
                         orElse: () => const SizedBox.shrink(),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       SearchInputBar(
                         controller: _searchController,
                         hintText: 'Search files, notes, or categories...',
@@ -131,7 +149,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   ),
                 ),
 
-                // Folders strip
+                // Folders strip (long-press folder to delete)
                 foldersAsync.when(
                   data: (folders) {
                     return SizedBox(
@@ -153,22 +171,24 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                           for (final folder in folders)
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: InputChip(
-                                avatar: Icon(
-                                  Icons.folder_outlined,
-                                  size: 16,
-                                  color: Color(folder.colorValue),
+                              child: GestureDetector(
+                                onLongPress: () => _confirmDeleteFolder(folder),
+                                child: ChoiceChip(
+                                  avatar: Icon(
+                                    Icons.folder_outlined,
+                                    size: 16,
+                                    color: Color(folder.colorValue),
+                                  ),
+                                  label: Text(folder.name),
+                                  selected: filter.folderId == folder.id,
+                                  onSelected: (_) => ref
+                                      .read(vaultFilterProvider.notifier)
+                                      .setFolder(
+                                        filter.folderId == folder.id
+                                            ? null
+                                            : folder.id,
+                                      ),
                                 ),
-                                label: Text(folder.name),
-                                selected: filter.folderId == folder.id,
-                                onSelected: (_) => ref
-                                    .read(vaultFilterProvider.notifier)
-                                    .setFolder(
-                                      filter.folderId == folder.id
-                                          ? null
-                                          : folder.id,
-                                    ),
-                                onDeleted: () => _confirmDeleteFolder(folder),
                               ),
                             ),
                         ],
@@ -241,7 +261,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                             crossAxisCount: 2,
                             mainAxisSpacing: 10,
                             crossAxisSpacing: 10,
-                            childAspectRatio: 1.05,
+                            childAspectRatio: 0.88,
                           ),
                           itemCount: items.length,
                           itemBuilder: (context, index) => _VaultGridCard(
@@ -278,6 +298,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       floatingActionButton: needsUnlock
           ? null
           : FloatingActionButton.extended(
+              heroTag: 'vault_fab',
               backgroundColor: palette.primary,
               foregroundColor: palette.onPrimary,
               onPressed: _showAddOptionsSheet,
@@ -331,99 +352,126 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       context: context,
       builder: (ctx) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              ListTile(
-                leading: const Icon(Icons.upload_file),
-                title: const Text('Import Files (PDF, Docs, Any)'),
-                subtitle: const Text('Copied into encrypted private storage'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    final count = await repo.importFromFilePicker(
-                      folderId: filter.folderId,
-                      encrypt: prefs.encryptVaultFiles,
-                    );
-                    if (count > 0 && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Imported $count file(s)')),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: const Icon(Icons.upload_file),
+                  title: const Text('Import Files (PDF, Docs, Any)'),
+                  subtitle: const Text('Copied into encrypted private storage'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      final count = await repo.importFromFilePicker(
+                        folderId: filter.folderId,
+                        encrypt: prefs.encryptVaultFiles,
                       );
+                      if (count > 0 && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Imported $count file(s)')),
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Import failed: $e')),
+                        );
+                      }
                     }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Import failed: $e')),
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text('Import Photo from Gallery'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      final count = await repo.importMediaFromImagePicker(
+                        source: ImageSource.gallery,
+                        isVideo: false,
+                        folderId: filter.folderId,
+                        encrypt: prefs.encryptVaultFiles,
                       );
+                      if (count > 0 && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Photo added to Vault')),
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Photo import failed: $e')),
+                        );
+                      }
                     }
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Import Photo from Gallery'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final count = await repo.importMediaFromImagePicker(
-                    source: ImageSource.gallery,
-                    isVideo: false,
-                    folderId: filter.folderId,
-                    encrypt: prefs.encryptVaultFiles,
-                  );
-                  if (count > 0 && mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Photo added to Vault')),
-                    );
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.camera_alt_outlined),
-                title: const Text('Capture Photo with Camera'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final count = await repo.importMediaFromImagePicker(
-                    source: ImageSource.camera,
-                    isVideo: false,
-                    folderId: filter.folderId,
-                    encrypt: prefs.encryptVaultFiles,
-                  );
-                  if (count > 0 && mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Photo captured to Vault')),
-                    );
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.videocam_outlined),
-                title: const Text('Import Video from Gallery'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final count = await repo.importMediaFromImagePicker(
-                    source: ImageSource.gallery,
-                    isVideo: true,
-                    folderId: filter.folderId,
-                    encrypt: prefs.encryptVaultFiles,
-                  );
-                  if (count > 0 && mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Video added to Vault')),
-                    );
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.note_add_outlined),
-                title: const Text('New Personal Note'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showCreateNoteDialog();
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: const Text('Capture Photo with Camera'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      final count = await repo.importMediaFromImagePicker(
+                        source: ImageSource.camera,
+                        isVideo: false,
+                        folderId: filter.folderId,
+                        encrypt: prefs.encryptVaultFiles,
+                      );
+                      if (count > 0 && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Photo captured to Vault')),
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Camera capture failed: $e')),
+                        );
+                      }
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.videocam_outlined),
+                  title: const Text('Import Video from Gallery'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      final count = await repo.importMediaFromImagePicker(
+                        source: ImageSource.gallery,
+                        isVideo: true,
+                        folderId: filter.folderId,
+                        encrypt: prefs.encryptVaultFiles,
+                      );
+                      if (count > 0 && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Video added to Vault')),
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Video import failed: $e')),
+                        );
+                      }
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.note_add_outlined),
+                  title: const Text('New Personal Note'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showCreateNoteDialog();
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
@@ -580,13 +628,17 @@ class _VaultListCard extends StatelessWidget {
           ),
           IconButton(
             tooltip: item.isFavourite ? 'Remove favourite' : 'Mark favourite',
+            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            padding: EdgeInsets.zero,
             icon: Icon(
               item.isFavourite ? Icons.star : Icons.star_border,
               color: item.isFavourite ? Colors.amber : null,
+              size: 20,
             ),
             onPressed: onToggleFav,
           ),
           PopupMenuButton<String>(
+            padding: EdgeInsets.zero,
             onSelected: onMenuAction,
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'preview', child: Text('Preview')),
@@ -621,22 +673,26 @@ class _VaultGridCard extends StatelessWidget {
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
               _VaultTypeIcon(type: item.itemType),
               const Spacer(),
               IconButton(
-                visualDensity: VisualDensity.compact,
+                constraints:
+                    const BoxConstraints.tightFor(width: 30, height: 30),
+                padding: EdgeInsets.zero,
                 icon: Icon(
                   item.isFavourite ? Icons.star : Icons.star_border,
                   color: item.isFavourite ? Colors.amber : null,
-                  size: 20,
+                  size: 19,
                 ),
                 onPressed: onToggleFav,
               ),
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
+                iconSize: 19,
                 onSelected: onMenuAction,
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
@@ -646,22 +702,29 @@ class _VaultGridCard extends StatelessWidget {
               ),
             ],
           ),
-          const Spacer(),
-          Text(
-            item.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${item.itemType.name.toUpperCase()} • ${AppFormatters.fileSize(item.sizeBytes)}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${item.itemType.name.toUpperCase()} • ${AppFormatters.fileSize(item.sizeBytes)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
           ),
         ],
       ),
@@ -809,12 +872,12 @@ class _VaultTypeIcon extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, color: color, size: 22),
+      child: Icon(icon, color: color, size: 20),
     );
   }
 }

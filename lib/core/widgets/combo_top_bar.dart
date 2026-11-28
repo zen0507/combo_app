@@ -10,20 +10,20 @@ import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
 
 /// Unified top app bar shared across Home, Vault, Money, and Tasks screens.
+/// Uses minHeight and Flexible children to prevent overflow on narrow phones
+/// or large accessibility font scales.
 class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
   const ComboTopBar({
     super.key,
     required this.title,
     required this.palette,
-    this.extraActions = const [],
   });
 
   final String title;
   final ModulePalette palette;
-  final List<Widget> extraActions;
 
   @override
-  Size get preferredSize => const Size.fromHeight(62);
+  Size get preferredSize => const Size.fromHeight(70);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,8 +35,8 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
       child: SafeArea(
         bottom: false,
         child: Container(
-          height: 62,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(color: palette.outlineVariant),
@@ -60,7 +60,7 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -69,7 +69,7 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w600,
-                        height: 1.1,
+                        height: 1.15,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -81,10 +81,14 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
                           color: palette.primary,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          AppConstants.appTagline,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                        Expanded(
+                          child: Text(
+                            AppConstants.appTagline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -92,7 +96,7 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
                   ],
                 ),
               ),
-              ...extraActions,
+              const SizedBox(width: 8),
               _CircleBarButton(
                 tooltip: 'Search vault, money, and tasks',
                 icon: Icons.search,
@@ -293,6 +297,25 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                           },
                         ),
                     ],
+                    if (matchingTasks.isEmpty &&
+                        matchingVault.isEmpty &&
+                        matchingTx.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(
+                            'No matching records on device.',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

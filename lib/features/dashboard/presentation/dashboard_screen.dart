@@ -24,7 +24,7 @@ import '../../vault/data/vault_repository.dart';
 import '../../vault/presentation/vault_preview_screen.dart';
 import '../viewmodel/dashboard_viewmodel.dart';
 
-/// Unified Home Dashboard matching the Combo App visual design:
+/// Unified Home Dashboard:
 /// 1. Biometric/privacy-protected Finance summary card with inline quick add.
 /// 2. Today's Tasks checklist card with inline quick add.
 /// 3. Quick Vault stream with marked notes/images/files and chat-like capture bar.
@@ -85,7 +85,14 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
       final ok = await security.authenticateWithBiometrics(
         reason: 'Verify biometrics to view income & expenses',
       );
-      if (!ok) return;
+      if (!ok) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Biometric verification cancelled')),
+          );
+        }
+        return;
+      }
     }
     if (mounted) {
       ref.read(dashboardFinanceUnlockedProvider.notifier).unlock();
@@ -95,7 +102,12 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
   Future<void> _saveQuickExpense() async {
     final title = _titleController.text.trim();
     final amount = double.tryParse(_amountController.text.trim());
-    if (title.isEmpty || amount == null || amount <= 0) return;
+    if (title.isEmpty || amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a title and positive amount')),
+      );
+      return;
+    }
 
     await ref.read(financeRepositoryProvider).addTransaction(
           title: title,
@@ -158,12 +170,16 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                       children: [
                         Text(
                           'Finance (${widget.currencySymbol})',
-                          style: textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w500,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         Text(
                           'Verify biometrics to view income & expenses',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -176,9 +192,13 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                     style: FilledButton.styleFrom(
                       backgroundColor: moneyPalette.primary,
                       foregroundColor: moneyPalette.onPrimary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                     ),
                     onPressed: _handleUnlock,
-                    icon: const Icon(Icons.lock_open, size: 18),
+                    icon: const Icon(Icons.lock_open, size: 17),
                     label: const Text('Unlock'),
                   ),
                 ],
@@ -187,7 +207,7 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Column(
@@ -195,43 +215,59 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                           children: [
                             Text(
                               '$monthName balance',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: textTheme.labelMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              AppFormatters.currency(
-                                summary.balance,
-                                symbol: widget.currencySymbol,
-                              ),
-                              style: textTheme.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                AppFormatters.currency(
+                                  summary.balance,
+                                  symbol: widget.currencySymbol,
+                                ),
+                                style: textTheme.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
                       IconButton(
                         tooltip: 'Hide income and expenses',
+                        constraints: const BoxConstraints.tightFor(
+                          width: 38,
+                          height: 38,
+                        ),
+                        padding: EdgeInsets.zero,
                         style: IconButton.styleFrom(
                           backgroundColor: colorScheme.surfaceContainerLow,
                         ),
                         onPressed: () => ref
                             .read(dashboardFinanceUnlockedProvider.notifier)
                             .lock(),
-                        icon: const Icon(Icons.visibility_off, size: 20),
+                        icon: const Icon(Icons.visibility_off, size: 19),
                       ),
                       const SizedBox(width: 6),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
                           backgroundColor: homePalette.primary,
                           foregroundColor: homePalette.onPrimary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                         ),
                         onPressed: () => setState(
                           () => _showQuickExpense = !_showQuickExpense,
                         ),
-                        icon: const Icon(Icons.add, size: 18),
+                        icon: const Icon(Icons.add, size: 17),
                         label: Text('Add ${widget.currencySymbol}'),
                       ),
                     ],
@@ -270,19 +306,28 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                   ),
                   const SizedBox(height: 14),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Monthly budget',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                      Expanded(
+                        child: Text(
+                          'Monthly budget',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                      Text(
-                        '${AppFormatters.currency(summary.totalExpense, symbol: widget.currencySymbol)} / ${AppFormatters.currency(prefs.monthlyBudget, symbol: widget.currencySymbol)}',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontFamily: 'monospace',
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${AppFormatters.currency(summary.totalExpense, symbol: widget.currencySymbol)} / ${AppFormatters.currency(prefs.monthlyBudget, symbol: widget.currencySymbol)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                     ],
@@ -307,7 +352,7 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                           child: TextField(
                             controller: _titleController,
                             decoration: const InputDecoration(
-                              hintText: 'What for? (e.g. Chai)',
+                              hintText: 'What for?',
                               isDense: true,
                             ),
                           ),
@@ -390,6 +435,7 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             '${recentTx[i].transaction.type == TransactionType.income ? '+' : '-'}${AppFormatters.currency(recentTx[i].transaction.amount, symbol: widget.currencySymbol)}',
                             style: textTheme.titleSmall?.copyWith(
@@ -442,9 +488,9 @@ class _HomeMoneyStatBox extends StatelessWidget {
       child: Row(
         children: [
           CircleAvatar(
-            radius: 16,
+            radius: 15,
             backgroundColor: iconBg,
-            child: Icon(icon, size: 17, color: iconFg),
+            child: Icon(icon, size: 16, color: iconFg),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -453,6 +499,8 @@ class _HomeMoneyStatBox extends StatelessWidget {
               children: [
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: textTheme.labelSmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -522,33 +570,44 @@ class _HomeTasksCardState extends ConsumerState<_HomeTasksCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  "Today's tasks",
-                  style: textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
+                Expanded(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        "Today's tasks",
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tasksPalette.container,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${stats.completedCount} of $total done',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: tasksPalette.onContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: tasksPalette.container,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${stats.completedCount} of $total done',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: tasksPalette.onContainer,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const Spacer(),
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     foregroundColor: tasksPalette.primary,
+                    visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () =>
                       setState(() => _showQuickAdd = !_showQuickAdd),
@@ -714,32 +773,40 @@ class _HomeQuickVaultCardState extends ConsumerState<_HomeQuickVaultCard> {
     );
     if (choice == null) return;
 
-    if (choice == 'photo') {
-      final picked =
-          await ImagePicker().pickImage(source: ImageSource.gallery);
-      if (picked != null && mounted) {
-        final file = File(picked.path);
-        setState(() {
-          _pendingFile = (
-            name: picked.name,
-            file: file,
-            size: file.lengthSync(),
-          );
-        });
+    try {
+      if (choice == 'photo') {
+        final picked =
+            await ImagePicker().pickImage(source: ImageSource.gallery);
+        if (picked != null && mounted) {
+          final file = File(picked.path);
+          setState(() {
+            _pendingFile = (
+              name: picked.name,
+              file: file,
+              size: file.lengthSync(),
+            );
+          });
+        }
+      } else if (choice == 'file') {
+        final picked = await FilePicker.pickFile(
+          dialogTitle: 'Attach file to Quick Vault',
+        );
+        if (picked != null && picked.path != null && mounted) {
+          final file = File(picked.path!);
+          setState(() {
+            _pendingFile = (
+              name: picked.name,
+              file: file,
+              size: file.lengthSync(),
+            );
+          });
+        }
       }
-    } else if (choice == 'file') {
-      final picked = await FilePicker.pickFile(
-        dialogTitle: 'Attach file to Quick Vault',
-      );
-      if (picked != null && picked.path != null && mounted) {
-        final file = File(picked.path!);
-        setState(() {
-          _pendingFile = (
-            name: picked.name,
-            file: file,
-            size: file.lengthSync(),
-          );
-        });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Attachment failed: $e')),
+        );
       }
     }
   }
@@ -800,12 +867,14 @@ class _HomeQuickVaultCardState extends ConsumerState<_HomeQuickVaultCard> {
                     children: [
                       Text(
                         'Quick vault',
-                        style: textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w500,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
                         'Notes & files marked on this device',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: textTheme.labelSmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -813,6 +882,7 @@ class _HomeQuickVaultCardState extends ConsumerState<_HomeQuickVaultCard> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -940,7 +1010,7 @@ class _HomeQuickVaultCardState extends ConsumerState<_HomeQuickVaultCard> {
   }
 }
 
-class _QuickVaultEntryCard extends ConsumerWidget {
+class _QuickVaultEntryCard extends StatelessWidget {
   const _QuickVaultEntryCard({
     required this.item,
     required this.palette,
@@ -952,7 +1022,7 @@ class _QuickVaultEntryCard extends ConsumerWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final tagLabel = switch (item.itemType) {
@@ -1020,21 +1090,7 @@ class _QuickVaultEntryCard extends ConsumerWidget {
             if (item.itemType == VaultItemType.image &&
                 item.relativePath.isNotEmpty) ...[
               const SizedBox(height: 6),
-              FutureBuilder<Uint8List>(
-                future: ref.read(vaultRepositoryProvider).readFileBytes(item),
-                builder: (context, snap) {
-                  if (!snap.hasData) return const SizedBox.shrink();
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.memory(
-                      snap.data!,
-                      height: 120,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  );
-                },
-              ),
+              _DecryptedVaultThumbnail(item: item),
             ],
             if (item.itemType != VaultItemType.note) ...[
               const SizedBox(height: 6),
@@ -1082,6 +1138,58 @@ class _QuickVaultEntryCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Caches decrypted image bytes per VaultItem so typing in the capture bar
+/// does not re-decrypt thumbnails on every frame.
+class _DecryptedVaultThumbnail extends ConsumerStatefulWidget {
+  const _DecryptedVaultThumbnail({required this.item});
+
+  final VaultItem item;
+
+  @override
+  ConsumerState<_DecryptedVaultThumbnail> createState() =>
+      _DecryptedVaultThumbnailState();
+}
+
+class _DecryptedVaultThumbnailState
+    extends ConsumerState<_DecryptedVaultThumbnail> {
+  late Future<Uint8List> _bytesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytesFuture = ref.read(vaultRepositoryProvider).readFileBytes(widget.item);
+  }
+
+  @override
+  void didUpdateWidget(covariant _DecryptedVaultThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.item.updatedAt != widget.item.updatedAt) {
+      _bytesFuture =
+          ref.read(vaultRepositoryProvider).readFileBytes(widget.item);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: _bytesFuture,
+      builder: (context, snap) {
+        if (!snap.hasData) return const SizedBox.shrink();
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.memory(
+            snap.data!,
+            height: 120,
+            width: double.infinity,
+            fit: BoxFit.cover,
+          ),
+        );
+      },
     );
   }
 }

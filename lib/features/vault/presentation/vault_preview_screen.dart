@@ -59,8 +59,12 @@ class _VaultPreviewScreenState extends ConsumerState<VaultPreviewScreen> {
           final controller = VideoPlayerController.file(file);
           await controller.initialize();
           _videoController = controller;
-        case VaultItemType.image:
         case VaultItemType.pdf:
+          await pdfrxFlutterInitialize();
+          if (widget.item.relativePath.isNotEmpty) {
+            _bytes = await repo.readFileBytes(widget.item);
+          }
+        case VaultItemType.image:
         case VaultItemType.document:
         case VaultItemType.other:
           if (widget.item.relativePath.isNotEmpty) {

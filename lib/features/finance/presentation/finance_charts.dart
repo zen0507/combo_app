@@ -9,6 +9,7 @@ import '../../../core/widgets/app_widgets.dart';
 import '../data/finance_repository.dart';
 
 /// Displays an Income vs Expense BarChart and Category Breakdown PieChart.
+/// Responsive layout prevents overflow on narrow 360dp Android screens.
 class FinanceChartsCard extends StatelessWidget {
   const FinanceChartsCard({
     super.key,
@@ -39,16 +40,18 @@ class FinanceChartsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 8,
+            spacing: 12,
             children: [
-              Expanded(
-                child: Text(
-                  'Financial Insights',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
+              Text(
+                'Financial Insights',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               SegmentedButton<TransactionType>(
                 showSelectedIcon: false,
@@ -71,7 +74,7 @@ class FinanceChartsCard extends StatelessWidget {
 
           // Income vs Expense Bar Comparison
           SizedBox(
-            height: 130,
+            height: 126,
             child: BarChart(
               BarChartData(
                 alignment: BarChartAlignment.spaceAround,
@@ -136,14 +139,15 @@ class FinanceChartsCard extends StatelessWidget {
             ),
           ),
 
-          const Divider(height: 28),
+          const Divider(height: 26),
 
           if (breakdown.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Center(
                 child: Text(
                   'No ${chartType.name} entries in this period for category breakdown.',
+                  textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -154,21 +158,21 @@ class FinanceChartsCard extends StatelessWidget {
             Row(
               children: [
                 SizedBox(
-                  height: 140,
-                  width: 140,
+                  height: 116,
+                  width: 116,
                   child: PieChart(
                     PieChartData(
                       sectionsSpace: 2,
-                      centerSpaceRadius: 30,
+                      centerSpaceRadius: 22,
                       sections: [
                         for (final item in breakdown)
                           PieChartSectionData(
                             value: item.amount,
                             color: Color(item.colorValue),
-                            radius: 34,
+                            radius: 30,
                             title: '${item.percentage.toStringAsFixed(0)}%',
                             titleStyle: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
@@ -177,25 +181,25 @@ class FinanceChartsCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final item in breakdown.take(5))
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.symmetric(vertical: 3),
                           child: Row(
                             children: [
                               Container(
-                                width: 10,
-                                height: 10,
+                                width: 9,
+                                height: 9,
                                 decoration: BoxDecoration(
                                   color: Color(item.colorValue),
                                   shape: BoxShape.circle,
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   item.name,
@@ -204,6 +208,7 @@ class FinanceChartsCard extends StatelessWidget {
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ),
+                              const SizedBox(width: 4),
                               Text(
                                 AppFormatters.compactCurrency(
                                   item.amount,

@@ -74,7 +74,10 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.attach_money),
                   title: const Text('Currency Symbol'),
                   trailing: DropdownButton<String>(
-                    value: prefs.currencySymbol,
+                    value: const [r'$', '€', '£', '₹', '¥']
+                            .contains(prefs.currencySymbol)
+                        ? prefs.currencySymbol
+                        : '₹',
                     underline: const SizedBox.shrink(),
                     onChanged: (symbol) {
                       if (symbol != null) {
@@ -82,12 +85,29 @@ class SettingsScreen extends ConsumerWidget {
                       }
                     },
                     items: const [
+                      DropdownMenuItem(value: '₹', child: Text('₹ (INR)')),
                       DropdownMenuItem(value: r'$', child: Text(r'$ (USD)')),
                       DropdownMenuItem(value: '€', child: Text('€ (EUR)')),
                       DropdownMenuItem(value: '£', child: Text('£ (GBP)')),
-                      DropdownMenuItem(value: '₹', child: Text('₹ (INR)')),
                       DropdownMenuItem(value: '¥', child: Text('¥ (JPY)')),
                     ],
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.pie_chart_outline),
+                  title: const Text('Monthly Budget'),
+                  subtitle: Text(
+                    AppFormatters.currency(
+                      prefs.monthlyBudget,
+                      symbol: prefs.currencySymbol,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _editMonthlyBudget(
+                    context,
+                    ref,
+                    prefs.monthlyBudget,
                   ),
                 ),
               ],
@@ -377,6 +397,20 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _editMonthlyBudget(
+    BuildContext context,
+    WidgetRef ref,
+    double current,
+  ) async {
+    final value = await showDialog<double>(
+      context: context,
+      builder: (_) => _SettingsBudgetDialog(initialBudget: current),
+    );
+    if (value != null && value > 0) {
+      await ref.read(settingsRepositoryProvider).setMonthlyBudget(value);
+    }
+  }
+
   Future<void> _handleCreateBackup(
     BuildContext context,
     WidgetRef ref, {
@@ -490,6 +524,56 @@ class SettingsScreen extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _SettingsBudgetDialog extends StatefulWidget {
+  const _SettingsBudgetDialog({required this.initialBudget});
+  final double initialBudget;
+
+  @override
+  State<_SettingsBudgetDialog> createState() => _SettingsBudgetDialogState();
+}
+
+class _SettingsBudgetDialogState extends State<_SettingsBudgetDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.initialBudget.toStringAsFixed(0),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Monthly Budget Limit'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(labelText: 'Monthly Limit'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.pop(context, double.tryParse(_controller.text.trim())),
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }
 

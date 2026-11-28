@@ -16,7 +16,7 @@ import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
 /// Money (Finance Management) screen styled with the Fresh Emerald Jade theme,
-/// balance & monthly budget card, charts, filters, and grouped transaction entries.
+/// responsive balance & monthly budget card, charts, filters, and grouped entries.
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
@@ -58,21 +58,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       appBar: ComboTopBar(
         title: 'Money',
         palette: palette,
-        extraActions: [
-          IconButton(
-            tooltip: 'Manage Categories',
-            icon: const Icon(Icons.category_outlined),
-            onPressed: _showCategoriesDialog,
-          ),
-          IconButton(
-            tooltip: 'Custom Date Range',
-            icon: const Icon(Icons.date_range_outlined),
-            onPressed: _pickCustomDateRange,
-          ),
-        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
         children: [
           // Balance & Budget Summary Card
           _MoneyHeroCard(
@@ -85,32 +73,47 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             onAddEntry: () => showTransactionEditorSheet(context),
             onEditBudget: () => _showBudgetDialog(prefs.monthlyBudget),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
-          // Period Switcher
+          // Quick Tools + Period Switcher
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: SegmentedButton<FinancePeriod>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: FinancePeriod.daily, label: Text('Daily')),
-                ButtonSegment(
-                    value: FinancePeriod.weekly, label: Text('Weekly')),
-                ButtonSegment(
-                    value: FinancePeriod.monthly, label: Text('Monthly')),
-                ButtonSegment(value: FinancePeriod.all, label: Text('All')),
-                ButtonSegment(
-                    value: FinancePeriod.custom, label: Text('Custom')),
+            child: Row(
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.category_outlined, size: 16),
+                  label: const Text('Categories'),
+                  onPressed: _showCategoriesDialog,
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(Icons.date_range_outlined, size: 16),
+                  label: const Text('Date Range'),
+                  onPressed: _pickCustomDateRange,
+                ),
+                const SizedBox(width: 8),
+                SegmentedButton<FinancePeriod>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                        value: FinancePeriod.daily, label: Text('Daily')),
+                    ButtonSegment(
+                        value: FinancePeriod.weekly, label: Text('Weekly')),
+                    ButtonSegment(
+                        value: FinancePeriod.monthly, label: Text('Monthly')),
+                    ButtonSegment(
+                        value: FinancePeriod.all, label: Text('All')),
+                  ],
+                  selected: {
+                    filter.period == FinancePeriod.custom
+                        ? FinancePeriod.all
+                        : filter.period,
+                  },
+                  onSelectionChanged: (set) => ref
+                      .read(financeFilterProvider.notifier)
+                      .setPeriod(set.first),
+                ),
               ],
-              selected: {filter.period},
-              onSelectionChanged: (set) {
-                final chosen = set.first;
-                if (chosen == FinancePeriod.custom) {
-                  _pickCustomDateRange();
-                } else {
-                  ref.read(financeFilterProvider.notifier).setPeriod(chosen);
-                }
-              },
             ),
           ),
           const SizedBox(height: 14),
@@ -197,14 +200,17 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           const SizedBox(height: 18),
 
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Recent entries',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w500),
+              Expanded(
+                child: Text(
+                  'Recent entries',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w500),
+                ),
               ),
               Text(
                 monthLabel,
@@ -266,6 +272,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'finance_fab',
         backgroundColor: palette.primary,
         foregroundColor: palette.onPrimary,
         onPressed: () => showTransactionEditorSheet(context),
@@ -367,7 +374,7 @@ class _MoneyHeroCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
@@ -378,34 +385,47 @@ class _MoneyHeroCard extends StatelessWidget {
                           Icon(Icons.fingerprint,
                               size: 16, color: palette.primary),
                           const SizedBox(width: 4),
-                          Text(
-                            periodTitle,
-                            style: textTheme.labelMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                          Expanded(
+                            child: Text(
+                              periodTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        AppFormatters.currency(
-                          summary.balance,
-                          symbol: currencySymbol,
-                        ),
-                        style: textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          AppFormatters.currency(
+                            summary.balance,
+                            symbol: currencySymbol,
+                          ),
+                          style: textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: palette.primary,
                     foregroundColor: palette.onPrimary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                   ),
                   onPressed: onAddEntry,
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const Icon(Icons.add, size: 17),
                   label: Text('Add $currencySymbol'),
                 ),
               ],
@@ -423,11 +443,11 @@ class _MoneyHeroCard extends StatelessWidget {
                     child: Row(
                       children: [
                         CircleAvatar(
-                          radius: 16,
+                          radius: 15,
                           backgroundColor: palette.container,
                           child: Icon(
                             Icons.south_west,
-                            size: 17,
+                            size: 16,
                             color: palette.onContainer,
                           ),
                         ),
@@ -438,6 +458,8 @@ class _MoneyHeroCard extends StatelessWidget {
                             children: [
                               Text(
                                 'Money in',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: textTheme.labelSmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -472,11 +494,11 @@ class _MoneyHeroCard extends StatelessWidget {
                     child: Row(
                       children: [
                         CircleAvatar(
-                          radius: 16,
+                          radius: 15,
                           backgroundColor: colorScheme.errorContainer,
                           child: Icon(
                             Icons.north_east,
-                            size: 17,
+                            size: 16,
                             color: colorScheme.onErrorContainer,
                           ),
                         ),
@@ -487,6 +509,8 @@ class _MoneyHeroCard extends StatelessWidget {
                             children: [
                               Text(
                                 'Spent',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: textTheme.labelSmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -520,19 +544,28 @@ class _MoneyHeroCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Monthly budget (tap to edit)',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                      Expanded(
+                        child: Text(
+                          'Monthly budget (tap to edit)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                      Text(
-                        '${AppFormatters.currency(summary.totalExpense, symbol: currencySymbol)} / ${AppFormatters.currency(monthlyBudget, symbol: currencySymbol)}',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontFamily: 'monospace',
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${AppFormatters.currency(summary.totalExpense, symbol: currencySymbol)} / ${AppFormatters.currency(monthlyBudget, symbol: currencySymbol)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                     ],
@@ -598,7 +631,7 @@ class _MoneyEntryRow extends StatelessWidget {
                 size: 18,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,6 +646,8 @@ class _MoneyEntryRow extends StatelessWidget {
                   ),
                   Text(
                     '${row.category?.name ?? 'Uncategorized'} · ${AppFormatters.relativeDay(tx.transactionDate)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -620,6 +655,7 @@ class _MoneyEntryRow extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 6),
             Text(
               '${isIncome ? '+' : '-'}${AppFormatters.currency(tx.amount, symbol: currencySymbol)}',
               style: textTheme.titleSmall?.copyWith(
@@ -629,7 +665,8 @@ class _MoneyEntryRow extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Delete transaction',
-              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              padding: EdgeInsets.zero,
               icon: const Icon(Icons.delete_outline, size: 18),
               onPressed: onDelete,
             ),
@@ -716,7 +753,7 @@ class _ManageCategoriesDialogState
     return AlertDialog(
       title: const Text('Finance Categories'),
       content: SizedBox(
-        width: 360,
+        width: 340,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

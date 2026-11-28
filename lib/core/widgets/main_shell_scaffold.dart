@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
 
 /// Persistent bottom navigation shell styled with per-tab module palettes.
+/// Uses minHeight so Android font scaling never triggers vertical overflows.
 class MainShellScaffold extends StatelessWidget {
   const MainShellScaffold({
     super.key,
@@ -68,7 +69,7 @@ class MainShellScaffold extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Container(
-            height: 68,
+            constraints: const BoxConstraints(minHeight: 68),
             decoration: BoxDecoration(
               border: Border(
                 top: BorderSide(color: activePalette.outlineVariant),
@@ -82,47 +83,53 @@ class MainShellScaffold extends StatelessWidget {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => _onDestinationSelected(i),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 140),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 3,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: i == activeIndex
+                                    ? destinations[i].palette.container
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Icon(
+                                i == activeIndex
+                                    ? destinations[i].selectedIcon
+                                    : destinations[i].icon,
+                                size: 20,
+                                color: i == activeIndex
+                                    ? destinations[i].palette.primary
+                                    : inactiveColor,
+                              ),
                             ),
-                            decoration: BoxDecoration(
-                              color: i == activeIndex
-                                  ? destinations[i].palette.container
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(999),
+                            const SizedBox(height: 3),
+                            Text(
+                              destinations[i].label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    fontWeight: i == activeIndex
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: i == activeIndex
+                                        ? destinations[i].palette.primary
+                                        : inactiveColor,
+                                  ),
                             ),
-                            child: Icon(
-                              i == activeIndex
-                                  ? destinations[i].selectedIcon
-                                  : destinations[i].icon,
-                              size: 20,
-                              color: i == activeIndex
-                                  ? destinations[i].palette.primary
-                                  : inactiveColor,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            destinations[i].label,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  fontWeight: i == activeIndex
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: i == activeIndex
-                                      ? destinations[i].palette.primary
-                                      : inactiveColor,
-                                ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
