@@ -3,84 +3,228 @@ import 'package:flutter/material.dart';
 
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/app_widgets.dart';
 import '../data/finance_repository.dart';
 
-/// Displays an Income vs Expense BarChart and Category Breakdown PieChart.
-/// Responsive layout prevents overflow on narrow 360dp Android screens.
-class FinanceChartsCard extends StatelessWidget {
-  const FinanceChartsCard({
+/// Shared exact palette from the reference Finance UI images.
+class MoneyDesignColors {
+  MoneyDesignColors._();
+
+  static const Color tealTop = Color(0xFF429690);
+  static const Color tealBottom = Color(0xFF2A7C76);
+  static const Color tealPrimary = Color(0xFF2F7E79);
+  static const Color tealCard = Color(0xFF2A7C76);
+  static const Color background = Color(0xFFFFFFFF);
+  static const Color tileBg = Color(0xFFF0F6F5);
+  static const Color softRowBg = Color(0xFFFBFBFB);
+  static const Color incomeGreen = Color(0xFF25A969);
+  static const Color expenseRed = Color(0xFFF95B51);
+  static const Color borderGrey = Color(0xFFDDE3E2);
+  static const Color mutedText = Color(0xFF666666);
+}
+
+/// Statistics view matching Image 3:
+/// - `Day` / `Week` / `Month` / `Year` period selector pills
+/// - `Expense v` / `Income v` outlined dropdown
+/// - Smooth curved #2F7E79 area LineChart with callout tooltip
+/// - `Top Spending` section with highlighted #2F7E79 active card
+class FinanceStatisticsView extends StatefulWidget {
+  const FinanceStatisticsView({
     super.key,
-    required this.summary,
     required this.transactions,
+    required this.period,
     required this.currencySymbol,
     required this.chartType,
+    required this.onPeriodChanged,
     required this.onChartTypeChanged,
+    required this.onTapEntry,
+    required this.onBack,
+    required this.onOpenCategories,
   });
 
-  final FinanceSummary summary;
   final List<TransactionWithCategory> transactions;
+  final FinancePeriod period;
   final String currencySymbol;
   final TransactionType chartType;
+  final ValueChanged<FinancePeriod> onPeriodChanged;
   final ValueChanged<TransactionType> onChartTypeChanged;
+  final ValueChanged<TransactionWithCategory> onTapEntry;
+  final VoidCallback onBack;
+  final VoidCallback onOpenCategories;
+
+  @override
+  State<FinanceStatisticsView> createState() => _FinanceStatisticsViewState();
+}
+
+class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
+  bool _sortDescending = true;
+  int _selectedTopIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    final breakdown =
-        FinanceRepository.aggregateByCategory(transactions, chartType);
-    final maxBar = [
-      summary.totalIncome,
-      summary.totalExpense,
-      10.0,
-    ].reduce((a, b) => a > b ? a : b);
+    final series = FinanceRepository.buildSeriesPoints(
+      widget.transactions,
+      widget.chartType,
+      widget.period,
+    );
+    final topEntries = widget.transactions
+        .where((t) => t.transaction.type == widget.chartType)
+        .toList()
+      ..sort(
+        (a, b) => _sortDescending
+            ? b.transaction.amount.compareTo(a.transaction.amount)
+            : a.transaction.amount.compareTo(b.transaction.amount),
+      );
 
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    if (_selectedTopIndex >= topEntries.length) {
+      _selectedTopIndex = 0;
+    }
+
+    final maxY = series.fold<double>(
+      10,
+      (prev, e) => e.amount > prev ? e.amount : prev,
+    );
+
+    return Scaffold(
+      backgroundColor: MoneyDesignColors.background,
+      appBar: AppBar(
+        backgroundColor: MoneyDesignColors.background,
+        elevation: 0,
+        leading: IconButton(
+          tooltip: 'Back to Money',
+          icon: const Icon(Icons.chevron_left, color: Color(0xFF222222)),
+          onPressed: widget.onBack,
+        ),
+        centerTitle: true,
+        title: const Text(
+          'Statistics',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF222222),
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Manage Categories',
+            icon: const Icon(
+              Icons.tune_rounded,
+              color: Color(0xFF222222),
+              size: 20,
+            ),
+            onPressed: widget.onOpenCategories,
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 8,
-            spacing: 12,
+          // Period Pills: Day | Week | Month | Year (All)
+          Row(
             children: [
-              Text(
-                'Financial Insights',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+              _PeriodTabPill(
+                label: 'Day',
+                selected: widget.period == FinancePeriod.daily,
+                onTap: () => widget.onPeriodChanged(FinancePeriod.daily),
               ),
-              SegmentedButton<TransactionType>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: TransactionType.expense,
-                    label: Text('Expenses'),
-                  ),
-                  ButtonSegment(
-                    value: TransactionType.income,
-                    label: Text('Income'),
-                  ),
-                ],
-                selected: {chartType},
-                onSelectionChanged: (set) => onChartTypeChanged(set.first),
+              _PeriodTabPill(
+                label: 'Week',
+                selected: widget.period == FinancePeriod.weekly,
+                onTap: () => widget.onPeriodChanged(FinancePeriod.weekly),
+              ),
+              _PeriodTabPill(
+                label: 'Month',
+                selected: widget.period == FinancePeriod.monthly,
+                onTap: () => widget.onPeriodChanged(FinancePeriod.monthly),
+              ),
+              _PeriodTabPill(
+                label: 'Year',
+                selected: widget.period == FinancePeriod.all ||
+                    widget.period == FinancePeriod.custom,
+                onTap: () => widget.onPeriodChanged(FinancePeriod.all),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
 
-          // Income vs Expense Bar Comparison
+          // Right-aligned Expense / Income dropdown
+          Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: MoneyDesignColors.borderGrey),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<TransactionType>(
+                  value: widget.chartType,
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 18,
+                    color: MoneyDesignColors.mutedText,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: MoneyDesignColors.mutedText,
+                  ),
+                  onChanged: (v) {
+                    if (v != null) widget.onChartTypeChanged(v);
+                  },
+                  items: const [
+                    DropdownMenuItem(
+                      value: TransactionType.expense,
+                      child: Text('Expense'),
+                    ),
+                    DropdownMenuItem(
+                      value: TransactionType.income,
+                      child: Text('Income'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Smooth curved area LineChart
           SizedBox(
-            height: 126,
-            child: BarChart(
-              BarChartData(
-                alignment: BarChartAlignment.spaceAround,
-                maxY: maxBar * 1.2,
+            height: 200,
+            child: LineChart(
+              LineChartData(
+                minY: 0,
+                maxY: maxY * 1.25,
                 gridData: const FlGridData(show: false),
                 borderData: FlBorderData(show: false),
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => const Color(0xFFF2F7F6),
+                    tooltipBorder: const BorderSide(
+                      color: MoneyDesignColors.tealPrimary,
+                      width: 1,
+                    ),
+                    getTooltipItems: (spots) {
+                      return spots
+                          .map(
+                            (s) => LineTooltipItem(
+                              AppFormatters.currency(
+                                s.y,
+                                symbol: widget.currencySymbol,
+                              ),
+                              const TextStyle(
+                                color: MoneyDesignColors.tealPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          )
+                          .toList();
+                    },
+                  ),
+                ),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
@@ -94,140 +238,268 @@ class FinanceChartsCard extends StatelessWidget {
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
+                      interval: 1,
+                      reservedSize: 28,
                       getTitlesWidget: (value, meta) {
-                        final label = value == 0 ? 'Income' : 'Expenses';
+                        final idx = value.toInt();
+                        if (idx < 0 || idx >= series.length) {
+                          return const SizedBox.shrink();
+                        }
+                        if (series.length > 5 &&
+                            idx % 2 != 0 &&
+                            idx != series.length - 1) {
+                          return const SizedBox.shrink();
+                        }
                         return Padding(
-                          padding: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.only(top: 8),
                           child: Text(
-                            label,
-                            style: Theme.of(context).textTheme.labelMedium,
+                            series[idx].label,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: MoneyDesignColors.mutedText,
+                            ),
                           ),
                         );
                       },
                     ),
                   ),
                 ),
-                barGroups: [
-                  BarChartGroupData(
-                    x: 0,
-                    barRods: [
-                      BarChartRodData(
-                        toY: summary.totalIncome,
-                        color: AppTheme.financeIncome,
-                        width: 34,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(8),
-                        ),
-                      ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: [
+                      for (var i = 0; i < series.length; i++)
+                        FlSpot(i.toDouble(), series[i].amount),
                     ],
-                  ),
-                  BarChartGroupData(
-                    x: 1,
-                    barRods: [
-                      BarChartRodData(
-                        toY: summary.totalExpense,
-                        color: AppTheme.financeExpense,
-                        width: 34,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(8),
-                        ),
+                    isCurved: true,
+                    curveSmoothness: 0.38,
+                    color: MoneyDesignColors.tealPrimary,
+                    barWidth: 2.2,
+                    dotData: FlDotData(
+                      show: true,
+                      getDotPainter: (spot, pct, bar, idx) =>
+                          FlDotCirclePainter(
+                        radius: idx == series.length - 1 ? 5 : 3,
+                        color: MoneyDesignColors.tealPrimary,
+                        strokeWidth: 2.5,
+                        strokeColor: Colors.white,
                       ),
-                    ],
+                    ),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          MoneyDesignColors.tealPrimary.withValues(alpha: 0.28),
+                          MoneyDesignColors.tealPrimary.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 22),
 
-          const Divider(height: 26),
+          // Top Spending / Top Income header + Sort toggle
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.chartType == TransactionType.expense
+                      ? 'Top Spending'
+                      : 'Top Income',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF222222),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Sort',
+                onPressed: () =>
+                    setState(() => _sortDescending = !_sortDescending),
+                icon: const Icon(
+                  Icons.swap_vert_rounded,
+                  color: MoneyDesignColors.mutedText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
 
-          if (breakdown.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+          if (topEntries.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text(
-                  'No ${chartType.name} entries in this period for category breakdown.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                  'No transactions in this period yet.',
+                  style: TextStyle(color: MoneyDesignColors.mutedText),
                 ),
               ),
             )
           else
-            Row(
-              children: [
-                SizedBox(
-                  height: 116,
-                  width: 116,
-                  child: PieChart(
-                    PieChartData(
-                      sectionsSpace: 2,
-                      centerSpaceRadius: 22,
-                      sections: [
-                        for (final item in breakdown)
-                          PieChartSectionData(
-                            value: item.amount,
-                            color: Color(item.colorValue),
-                            radius: 30,
-                            title: '${item.percentage.toStringAsFixed(0)}%',
-                            titleStyle: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                      ],
+            for (var i = 0; i < topEntries.length; i++) ...[
+              _TopSpendingTile(
+                row: topEntries[i],
+                currencySymbol: widget.currencySymbol,
+                highlighted: i == _selectedTopIndex,
+                onTap: () {
+                  setState(() => _selectedTopIndex = i);
+                  widget.onTapEntry(topEntries[i]);
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PeriodTabPill extends StatelessWidget {
+  const _PeriodTabPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? MoneyDesignColors.tealPrimary
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? Colors.white : MoneyDesignColors.mutedText,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopSpendingTile extends StatelessWidget {
+  const _TopSpendingTile({
+    required this.row,
+    required this.currencySymbol,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  final TransactionWithCategory row;
+  final String currencySymbol;
+  final bool highlighted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = row.transaction;
+    final isIncome = tx.type == TransactionType.income;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: highlighted
+              ? MoneyDesignColors.tealPrimary
+              : MoneyDesignColors.softRowBg,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: highlighted
+              ? [
+                  BoxShadow(
+                    color: MoneyDesignColors.tealPrimary.withValues(alpha: 0.28),
+                    blurRadius: 16,
+                    offset: const Offset(0, 8),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: highlighted
+                    ? Colors.white.withValues(alpha: 0.2)
+                    : MoneyDesignColors.tileBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                isIncome
+                    ? Icons.account_balance_wallet_outlined
+                    : Icons.receipt_long_outlined,
+                size: 20,
+                color:
+                    highlighted ? Colors.white : MoneyDesignColors.tealPrimary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color:
+                          highlighted ? Colors.white : const Color(0xFF222222),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final item in breakdown.take(5))
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 9,
-                                height: 9,
-                                decoration: BoxDecoration(
-                                  color: Color(item.colorValue),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  item.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                AppFormatters.compactCurrency(
-                                  item.amount,
-                                  symbol: currencySymbol,
-                                ),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
+                  const SizedBox(height: 2),
+                  Text(
+                    AppFormatters.relativeDay(tx.transactionDate),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: highlighted
+                          ? Colors.white.withValues(alpha: 0.85)
+                          : MoneyDesignColors.mutedText,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-        ],
+            const SizedBox(width: 8),
+            Text(
+              '${isIncome ? '+ ' : '- '}${AppFormatters.currency(tx.amount, symbol: currencySymbol)}',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: highlighted
+                    ? Colors.white
+                    : (isIncome
+                        ? MoneyDesignColors.incomeGreen
+                        : MoneyDesignColors.expenseRed),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

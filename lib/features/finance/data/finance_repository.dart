@@ -30,6 +30,17 @@ class CategoryTotal {
   final double percentage;
 }
 
+/// Chronological point for the Finance area line chart.
+class FinanceSeriesPoint {
+  const FinanceSeriesPoint({
+    required this.label,
+    required this.amount,
+  });
+
+  final String label;
+  final double amount;
+}
+
 /// Repository for Finance Management transactions, categories, and analytics.
 class FinanceRepository {
   FinanceRepository(this._financeDao);
@@ -200,6 +211,66 @@ class FinanceRepository {
         .toList()
       ..sort((a, b) => b.amount.compareTo(a.amount));
     return list;
+  }
+
+  /// Aggregates transactions into chronological buckets for the Statistics line chart.
+  static List<FinanceSeriesPoint> buildSeriesPoints(
+    List<TransactionWithCategory> rows,
+    TransactionType type,
+    FinancePeriod period,
+  ) {
+    final filtered =
+        rows.where((r) => r.transaction.type == type).toList()
+          ..sort(
+            (a, b) => a.transaction.transactionDate
+                .compareTo(b.transaction.transactionDate),
+          );
+
+    if (filtered.isEmpty) {
+      return const [
+        FinanceSeriesPoint(label: 'Start', amount: 0),
+        FinanceSeriesPoint(label: 'Now', amount: 0),
+      ];
+    }
+
+    final buckets = <String, double>{};
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    for (final row in filtered) {
+      final dt = row.transaction.transactionDate;
+      final label = switch (period) {
+        FinancePeriod.daily => '${dt.hour.toString().padLeft(2, '0')}:00',
+        FinancePeriod.weekly || FinancePeriod.monthly || FinancePeriod.custom =>
+          '${dt.day} ${months[dt.month - 1]}',
+        FinancePeriod.all => months[dt.month - 1],
+      };
+      buckets[label] = (buckets[label] ?? 0.0) + row.transaction.amount;
+    }
+
+    final points = buckets.entries
+        .map((e) => FinanceSeriesPoint(label: e.key, amount: e.value))
+        .toList();
+
+    if (points.length == 1) {
+      return [
+        const FinanceSeriesPoint(label: '', amount: 0),
+        points.first,
+      ];
+    }
+    return points;
   }
 }
 

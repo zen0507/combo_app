@@ -128,16 +128,21 @@ void main() {
     await tester.tap(find.text('Vault'));
     await tester.pumpAndSettle();
     expect(find.text('Local storage'), findsOneWidget);
+    await tester.ensureVisible(find.text('Docs'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Docs'));
     await tester.pumpAndSettle();
 
-    // 3. Money (Balance card + expandable charts/filters + Recent entries)
+    // 3. Money (Curved teal header + Total Balance card + Transactions History + Statistics)
     await tester.tap(find.text('Money'));
     await tester.pumpAndSettle();
-    expect(find.text('Recent entries'), findsOneWidget);
+    expect(find.text('Transactions History'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.bar_chart_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('Financial Insights'), findsOneWidget);
+    expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Top Spending'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
 
     // 4. Tasks (Quick add + Today / Upcoming / Completed)
     await tester.tap(find.text('Tasks'));

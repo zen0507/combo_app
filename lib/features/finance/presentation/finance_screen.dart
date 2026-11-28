@@ -1,25 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
-import '../../../core/widgets/combo_top_bar.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
 import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
-/// Money (Finance Management) screen matching Screenshot 1:
-/// - Emerald Jade background (#F6FBF7) & subtle borders (#C2DFCE)
-/// - Balance card with + Add ₹ pill, Money in / Spent cards, Monthly budget bar
-/// - Clean Recent entries card (green income, red expenses)
-/// - Expandable Charts & Filters drawer keeping full analytics accessible
+/// Money Screen matching the exact reference design and color palette:
+/// - Pure white background (#FFFFFF)
+/// - Curved teal header (#429690 -> #2A7C76) with decorative translucent circles
+/// - Overlapping deep-teal Total Balance card (#2F7E79) with Income & Expenses
+/// - Clean Transactions History list (+ green income / - red expenses)
+/// - Circular + FAB (`money_add_button`) and Statistics screen toggle (`bar_chart_rounded`)
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
@@ -28,266 +27,261 @@ class FinanceScreen extends ConsumerStatefulWidget {
 }
 
 class _FinanceScreenState extends ConsumerState<FinanceScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  bool _showAnalyticsAndFilters = false;
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
+  bool _showStatistics = false;
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final palette = AppTheme.moneyPalette(brightness);
     final prefs = ref.watch(appPreferencesProvider);
     final filter = ref.watch(financeFilterProvider);
-    final categoriesAsync = ref.watch(financeCategoriesProvider);
     final transactionsAsync = ref.watch(financeTransactionsProvider);
     final periodSummaryAsync = ref.watch(financePeriodSummaryProvider);
 
-    final periodSummary = periodSummaryAsync.value ??
+    final summary = periodSummaryAsync.value ??
         const FinanceSummary(
           totalIncome: 0,
           totalExpense: 0,
           transactionCount: 0,
         );
     final transactions = transactionsAsync.value ?? [];
-    final monthLabel = DateFormat('MMMM yyyy').format(DateTime.now());
-    final monthName = DateFormat('MMMM').format(DateTime.now());
+
+    if (_showStatistics) {
+      return FinanceStatisticsView(
+        transactions: transactions,
+        period: filter.period,
+        currencySymbol: prefs.currencySymbol,
+        chartType: filter.chartType,
+        onPeriodChanged: (p) =>
+            ref.read(financeFilterProvider.notifier).setPeriod(p),
+        onChartTypeChanged: (t) =>
+            ref.read(financeFilterProvider.notifier).setChartType(t),
+        onTapEntry: (row) => showTransactionEditorSheet(
+          context,
+          existing: row.transaction,
+        ),
+        onBack: () => setState(() => _showStatistics = false),
+        onOpenCategories: _showCategoriesDialog,
+      );
+    }
 
     return Scaffold(
-      backgroundColor: palette.surface,
-      appBar: ComboTopBar(
-        title: 'Money',
-        palette: palette,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          // Balance & Budget Summary Card
-          _MoneyHeroCard(
-            summary: periodSummary,
-            period: filter.period,
-            monthName: monthName,
-            currencySymbol: prefs.currencySymbol,
-            monthlyBudget: prefs.monthlyBudget,
-            palette: palette,
-            onAddEntry: () => showTransactionEditorSheet(context),
-            onEditBudget: () => _showBudgetDialog(prefs.monthlyBudget),
-          ),
-          const SizedBox(height: 18),
-
-          // Recent entries header + optional Insights & Filters toggle
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Recent entries',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w500),
-                ),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: palette.primary,
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () => setState(
-                  () => _showAnalyticsAndFilters = !_showAnalyticsAndFilters,
-                ),
-                icon: Icon(
-                  _showAnalyticsAndFilters
-                      ? Icons.expand_less
-                      : Icons.bar_chart_rounded,
-                  size: 18,
-                ),
-                label: Text(
-                  _showAnalyticsAndFilters ? 'Hide charts' : monthLabel,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-              ),
-            ],
-          ),
-
-          if (_showAnalyticsAndFilters) ...[
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.category_outlined, size: 16),
-                    label: const Text('Categories'),
-                    onPressed: _showCategoriesDialog,
+      backgroundColor: MoneyDesignColors.background,
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Curved Teal Header Backdrop
+                Container(
+                  height: 200,
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        MoneyDesignColors.tealTop,
+                        MoneyDesignColors.tealBottom,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.elliptical(280, 38),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  ActionChip(
-                    avatar: const Icon(Icons.date_range_outlined, size: 16),
-                    label: const Text('Date Range'),
-                    onPressed: _pickCustomDateRange,
-                  ),
-                  const SizedBox(width: 8),
-                  SegmentedButton<FinancePeriod>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                          value: FinancePeriod.daily, label: Text('Daily')),
-                      ButtonSegment(
-                          value: FinancePeriod.weekly, label: Text('Weekly')),
-                      ButtonSegment(
-                          value: FinancePeriod.monthly, label: Text('Monthly')),
-                      ButtonSegment(
-                          value: FinancePeriod.all, label: Text('All')),
-                    ],
-                    selected: {
-                      filter.period == FinancePeriod.custom
-                          ? FinancePeriod.all
-                          : filter.period,
-                    },
-                    onSelectionChanged: (set) => ref
-                        .read(financeFilterProvider.notifier)
-                        .setPeriod(set.first),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            FinanceChartsCard(
-              summary: periodSummary,
-              transactions: transactions,
-              currencySymbol: prefs.currencySymbol,
-              chartType: filter.chartType,
-              onChartTypeChanged: (t) =>
-                  ref.read(financeFilterProvider.notifier).setChartType(t),
-            ),
-            const SizedBox(height: 12),
-            SearchInputBar(
-              controller: _searchController,
-              hintText: 'Search transactions or notes...',
-              onChanged: (q) =>
-                  ref.read(financeFilterProvider.notifier).setSearchQuery(q),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('All Types'),
-                    selected: filter.typeFilter == null,
-                    onSelected: (_) => ref
-                        .read(financeFilterProvider.notifier)
-                        .setTypeFilter(null),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('Income'),
-                    selected: filter.typeFilter == TransactionType.income,
-                    onSelected: (_) => ref
-                        .read(financeFilterProvider.notifier)
-                        .setTypeFilter(
-                          filter.typeFilter == TransactionType.income
-                              ? null
-                              : TransactionType.income,
-                        ),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('Expenses'),
-                    selected: filter.typeFilter == TransactionType.expense,
-                    onSelected: (_) => ref
-                        .read(financeFilterProvider.notifier)
-                        .setTypeFilter(
-                          filter.typeFilter == TransactionType.expense
-                              ? null
-                              : TransactionType.expense,
-                        ),
-                  ),
-                  const SizedBox(width: 8),
-                  ...?categoriesAsync.value
-                      ?.where(
-                        (c) =>
-                            filter.typeFilter == null ||
-                            c.type == filter.typeFilter,
-                      )
-                      .map(
-                        (cat) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(cat.name),
-                            selected: filter.categoryId == cat.id,
-                            onSelected: (_) => ref
-                                .read(financeFilterProvider.notifier)
-                                .setCategoryId(
-                                  filter.categoryId == cat.id ? null : cat.id,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: -40,
+                          left: -30,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 170,
+                              height: 170,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  width: 28,
                                 ),
+                              ),
+                            ),
                           ),
                         ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Offline · On device',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.white70,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    SizedBox(height: 3),
+                                    Text(
+                                      'Money',
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _HeaderGlassButton(
+                                tooltip: 'Statistics',
+                                icon: Icons.bar_chart_rounded,
+                                onTap: () =>
+                                    setState(() => _showStatistics = true),
+                              ),
+                              const SizedBox(width: 8),
+                              _HeaderGlassButton(
+                                tooltip: 'Settings & Backup',
+                                icon: Icons.shield_outlined,
+                                onTap: () => context.push('/settings'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Overlapping Floating Deep-Teal Total Balance Card
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 122, 20, 0),
+                  child: _FloatingBalanceCard(
+                    summary: summary,
+                    period: filter.period,
+                    currencySymbol: prefs.currencySymbol,
+                    onCyclePeriod: _cyclePeriod,
+                    onMenuAction: (action) {
+                      switch (action) {
+                        case 'statistics':
+                          setState(() => _showStatistics = true);
+                        case 'categories':
+                          _showCategoriesDialog();
+                        case 'range':
+                          _pickCustomDateRange();
+                        case 'budget':
+                          _showBudgetDialog(prefs.monthlyBudget);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Transactions History Header
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+            sliver: SliverToBoxAdapter(
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Transactions History',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF222222),
                       ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: MoneyDesignColors.mutedText,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => setState(() => _showStatistics = true),
+                    child: const Text('See all'),
+                  ),
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 10),
+          ),
 
+          // Transactions List
           if (transactionsAsync.isLoading)
-            const Center(child: CircularProgressIndicator())
-          else if (transactions.isEmpty)
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: palette.outlineVariant),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
               ),
-              child: EmptyStateView(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'No Transactions Yet',
-                message:
-                    'Tap + Add ${prefs.currencySymbol} above to log income or expenses on this device.',
-                actionLabel: 'Add ${prefs.currencySymbol}',
-                onAction: () => showTransactionEditorSheet(context),
+            )
+          else if (transactions.isEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              sliver: SliverToBoxAdapter(
+                child: EmptyStateView(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'No Transactions Yet',
+                  message: 'Tap + below to add your first income or expense.',
+                  actionLabel: 'Add ${prefs.currencySymbol}',
+                  onAction: () => showTransactionEditorSheet(context),
+                ),
               ),
             )
           else
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: palette.outlineVariant),
-              ),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < transactions.length; i++) ...[
-                      _MoneyEntryRow(
-                        row: transactions[i],
-                        currencySymbol: prefs.currencySymbol,
-                        palette: palette,
-                        onEdit: () => showTransactionEditorSheet(
-                          context,
-                          existing: transactions[i].transaction,
-                        ),
-                        onDelete: () =>
-                            _confirmDelete(transactions[i].transaction),
-                      ),
-                      if (i < transactions.length - 1)
-                        Divider(color: palette.outlineVariant, height: 1),
-                    ],
-                  ],
-                ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 96),
+              sliver: SliverList.separated(
+                itemCount: transactions.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final row = transactions[index];
+                  return _MoneyTransactionTile(
+                    row: row,
+                    currencySymbol: prefs.currencySymbol,
+                    onTap: () => showTransactionEditorSheet(
+                      context,
+                      existing: row.transaction,
+                    ),
+                    onLongPress: () => _confirmDelete(row.transaction),
+                  );
+                },
               ),
             ),
         ],
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: FloatingActionButton(
+        key: const Key('money_add_button'),
+        heroTag: 'finance_fab',
+        shape: const CircleBorder(),
+        backgroundColor: MoneyDesignColors.tealPrimary,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        onPressed: () => showTransactionEditorSheet(context),
+        child: const Icon(Icons.add, size: 28),
+      ),
     );
+  }
+
+  void _cyclePeriod() {
+    final current = ref.read(financeFilterProvider).period;
+    const order = [
+      FinancePeriod.daily,
+      FinancePeriod.weekly,
+      FinancePeriod.monthly,
+      FinancePeriod.all,
+    ];
+    final idx = order.indexOf(current);
+    final next = order[(idx + 1) % order.length];
+    ref.read(financeFilterProvider.notifier).setPeriod(next);
   }
 
   Future<void> _pickCustomDateRange() async {
@@ -337,308 +331,293 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 }
 
-class _MoneyHeroCard extends StatelessWidget {
-  const _MoneyHeroCard({
-    required this.summary,
-    required this.period,
-    required this.monthName,
-    required this.currencySymbol,
-    required this.monthlyBudget,
-    required this.palette,
-    required this.onAddEntry,
-    required this.onEditBudget,
+class _HeaderGlassButton extends StatelessWidget {
+  const _HeaderGlassButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
   });
 
-  final FinanceSummary summary;
-  final FinancePeriod period;
-  final String monthName;
-  final String currencySymbol;
-  final double monthlyBudget;
-  final ModulePalette palette;
-  final VoidCallback onAddEntry;
-  final VoidCallback onEditBudget;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-    final periodTitle = switch (period) {
-      FinancePeriod.daily => 'Today balance',
-      FinancePeriod.weekly => 'This week balance',
-      FinancePeriod.monthly => '$monthName balance',
-      FinancePeriod.all => 'All time balance',
-      FinancePeriod.custom => 'Selected balance',
-    };
-    final budgetPct = (summary.totalExpense / monthlyBudget).clamp(0.0, 1.0);
-
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: palette.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.fingerprint,
-                              size: 16, color: palette.primary),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              periodTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.labelMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          AppFormatters.currency(
-                            summary.balance,
-                            symbol: currencySymbol,
-                          ),
-                          style: textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  key: const Key('money_add_button'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: palette.primary,
-                    foregroundColor: palette.onPrimary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                  ),
-                  onPressed: onAddEntry,
-                  icon: const Icon(Icons.add, size: 17),
-                  label: Text('Add $currencySymbol'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: palette.surfaceLow,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 15,
-                          backgroundColor: palette.container,
-                          child: Icon(
-                            Icons.south_west,
-                            size: 16,
-                            color: palette.onContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Money in',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              Text(
-                                AppFormatters.currency(
-                                  summary.totalIncome,
-                                  symbol: currencySymbol,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: palette.surfaceLow,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 15,
-                          backgroundColor: colorScheme.errorContainer,
-                          child: Icon(
-                            Icons.north_east,
-                            size: 16,
-                            color: colorScheme.onErrorContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Spent',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              Text(
-                                AppFormatters.currency(
-                                  summary.totalExpense,
-                                  symbol: currencySymbol,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: onEditBudget,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Monthly budget',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          '${AppFormatters.currency(summary.totalExpense, symbol: currencySymbol)} / ${AppFormatters.currency(monthlyBudget, symbol: currencySymbol)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: budgetPct,
-                      minHeight: 8,
-                      backgroundColor: palette.surfaceLow,
-                      color: palette.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: Colors.white, size: 20),
         ),
       ),
     );
   }
 }
 
-class _MoneyEntryRow extends StatelessWidget {
-  const _MoneyEntryRow({
+class _FloatingBalanceCard extends StatelessWidget {
+  const _FloatingBalanceCard({
+    required this.summary,
+    required this.period,
+    required this.currencySymbol,
+    required this.onCyclePeriod,
+    required this.onMenuAction,
+  });
+
+  final FinanceSummary summary;
+  final FinancePeriod period;
+  final String currencySymbol;
+  final VoidCallback onCyclePeriod;
+  final ValueChanged<String> onMenuAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final periodLabel = switch (period) {
+      FinancePeriod.daily => 'Today Balance',
+      FinancePeriod.weekly => 'Weekly Balance',
+      FinancePeriod.monthly => 'Total Balance',
+      FinancePeriod.all => 'All-Time Balance',
+      FinancePeriod.custom => 'Custom Balance',
+    };
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 20),
+      decoration: BoxDecoration(
+        color: MoneyDesignColors.tealCard,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: MoneyDesignColors.tealCard.withValues(alpha: 0.34),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: onCyclePeriod,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          periodLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.keyboard_arrow_up,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.more_horiz, color: Colors.white),
+                  onSelected: onMenuAction,
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'statistics',
+                      child: Text('Statistics'),
+                    ),
+                    PopupMenuItem(
+                      value: 'categories',
+                      child: Text('Manage Categories'),
+                    ),
+                    PopupMenuItem(
+                      value: 'range',
+                      child: Text('Custom Date Range'),
+                    ),
+                    PopupMenuItem(
+                      value: 'budget',
+                      child: Text('Monthly Budget'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              AppFormatters.currency(summary.balance, symbol: currencySymbol),
+              style: const TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                letterSpacing: -0.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _CardMetricColumn(
+                  icon: Icons.arrow_downward,
+                  label: 'Income',
+                  amount: AppFormatters.currency(
+                    summary.totalIncome,
+                    symbol: currencySymbol,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _CardMetricColumn(
+                  icon: Icons.arrow_upward,
+                  label: 'Expenses',
+                  amount: AppFormatters.currency(
+                    summary.totalExpense,
+                    symbol: currencySymbol,
+                  ),
+                  alignEnd: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardMetricColumn extends StatelessWidget {
+  const _CardMetricColumn({
+    required this.icon,
+    required this.label,
+    required this.amount,
+    this.alignEnd = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String amount;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment:
+          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment:
+              alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 14, color: Colors.white),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment:
+                    alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.white.withValues(alpha: 0.88),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            amount,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MoneyTransactionTile extends StatelessWidget {
+  const _MoneyTransactionTile({
     required this.row,
     required this.currencySymbol,
-    required this.palette,
-    required this.onEdit,
-    required this.onDelete,
+    required this.onTap,
+    required this.onLongPress,
   });
 
   final TransactionWithCategory row;
   final String currencySymbol;
-  final ModulePalette palette;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final tx = row.transaction;
     final isIncome = tx.type == TransactionType.income;
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     return InkWell(
-      onTap: onEdit,
-      onLongPress: onDelete,
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
-                color: isIncome ? palette.container : palette.surfaceLow,
-                borderRadius: BorderRadius.circular(10),
+                color: MoneyDesignColors.tileBg,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                isIncome ? Icons.account_balance : Icons.receipt_long_outlined,
-                color: isIncome ? palette.onContainer : palette.primary,
-                size: 18,
+                isIncome
+                    ? Icons.south_west_rounded
+                    : Icons.receipt_long_outlined,
+                color: isIncome
+                    ? MoneyDesignColors.incomeGreen
+                    : MoneyDesignColors.tealPrimary,
+                size: 22,
               ),
             ),
             const SizedBox(width: 12),
@@ -650,27 +629,34 @@ class _MoneyEntryRow extends StatelessWidget {
                     tx.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF222222),
                     ),
                   ),
+                  const SizedBox(height: 3),
                   Text(
-                    '${row.category?.name ?? 'Uncategorized'} · ${AppFormatters.relativeDay(tx.transactionDate)}',
+                    AppFormatters.relativeDay(tx.transactionDate),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: MoneyDesignColors.mutedText,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Text(
-              '${isIncome ? '+' : '-'}${AppFormatters.currency(tx.amount, symbol: currencySymbol)}',
-              style: textTheme.titleSmall?.copyWith(
+              '${isIncome ? '+ ' : '- '}${AppFormatters.currency(tx.amount, symbol: currencySymbol)}',
+              style: TextStyle(
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: isIncome ? palette.primary : colorScheme.error,
+                color: isIncome
+                    ? MoneyDesignColors.incomeGreen
+                    : MoneyDesignColors.expenseRed,
               ),
             ),
           ],
@@ -796,8 +782,8 @@ class _ManageCategoriesDialogState
                             name: name,
                             type: _type,
                             colorValue: _type == TransactionType.income
-                                ? 0xFF1E6042
-                                : 0xFFBA1A1A,
+                                ? MoneyDesignColors.incomeGreen.toARGB32()
+                                : MoneyDesignColors.expenseRed.toARGB32(),
                           );
                       _nameController.clear();
                     },

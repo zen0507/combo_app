@@ -95,6 +95,8 @@ void main() {
       find.widgetWithText(TextFormField, 'Amount'),
       '18.50',
     );
+    await tester.ensureVisible(find.text('Save Transaction'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Transaction'));
     await tester.pumpAndSettle();
 
