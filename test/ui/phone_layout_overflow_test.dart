@@ -54,7 +54,6 @@ void main() {
 
     final db = AppDatabase.forTesting(NativeDatabase.memory());
 
-    // Populate realistic data across all modules
     final finCats = await db.financeDao.getAllCategories();
     await db.financeDao.insertTransaction(
       FinanceTransactionsCompanion.insert(
@@ -119,24 +118,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Home (Locked Finance + Tasks + Quick Vault)
+    // 1. Home
     expect(find.text('Combo'), findsOneWidget);
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('Monthly budget'), findsOneWidget);
 
-    // 2. Vault (List + Grid)
+    // 2. Vault (Local storage + category pills + feed + capture bar)
     await tester.tap(find.text('Vault'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Grid View'));
+    expect(find.text('Local storage'), findsOneWidget);
+    await tester.tap(find.text('Docs'));
     await tester.pumpAndSettle();
 
-    // 3. Money
+    // 3. Money (Balance card + expandable charts/filters + Recent entries)
     await tester.tap(find.text('Money'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent entries'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.bar_chart_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Financial Insights'), findsOneWidget);
 
-    // 4. Tasks
+    // 4. Tasks (Quick add + Today / Upcoming / Completed)
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsWidgets);

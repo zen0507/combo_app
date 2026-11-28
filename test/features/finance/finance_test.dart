@@ -84,7 +84,7 @@ void main() {
 
     expect(find.text('Money'), findsOneWidget);
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byKey(const Key('money_add_button')));
     await tester.pumpAndSettle();
 
     await tester.enterText(

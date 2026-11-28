@@ -1,8 +1,13 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/daos/vault_dao.dart';
 import '../../../core/database/tables/vault_tables.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
@@ -14,8 +19,13 @@ import '../data/vault_repository.dart';
 import '../viewmodel/vault_viewmodel.dart';
 import 'vault_preview_screen.dart';
 
-/// Personal Vault screen for storing, encrypting, organizing, searching,
-/// and previewing private files and notes offline.
+enum _VaultTabFilter { all, images, notes, docs }
+
+/// Personal Vault screen matching the reference design:
+/// - Local storage summary card (`X used` + `N items` pill)
+/// - Category pills (`All`, `Images`, `Notes`, `Docs`)
+/// - Marked cards feed for images, notes, and attached docs
+/// - Pinned bottom quick-note & attachment capture bar
 class VaultScreen extends ConsumerStatefulWidget {
   const VaultScreen({super.key});
 
@@ -24,11 +34,13 @@ class VaultScreen extends ConsumerStatefulWidget {
 }
 
 class _VaultScreenState extends ConsumerState<VaultScreen> {
-  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _noteController = TextEditingController();
+  _VaultTabFilter _selectedTab = _VaultTabFilter.all;
+  ({String name, File file, int size})? _pendingFile;
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
@@ -44,6 +56,22 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     final statsAsync = ref.watch(vaultStatsProvider);
 
     final needsUnlock = prefs.vaultLockEnabled && !isUnlocked;
+
+    final stats = statsAsync.value ??
+        const VaultStats(totalItems: 0, totalBytes: 0, favouriteCount: 0);
+    final allItems = itemsAsync.value ?? [];
+    final visibleItems = allItems.where((item) {
+      return switch (_selectedTab) {
+        _VaultTabFilter.all => true,
+        _VaultTabFilter.images => item.itemType == VaultItemType.image,
+        _VaultTabFilter.notes => item.itemType == VaultItemType.note,
+        _VaultTabFilter.docs =>
+          item.itemType == VaultItemType.pdf ||
+              item.itemType == VaultItemType.document ||
+              item.itemType == VaultItemType.video ||
+              item.itemType == VaultItemType.other,
+      };
+    }).toList();
 
     return Scaffold(
       backgroundColor: palette.surface,
@@ -62,248 +90,318 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
             )
           : Column(
               children: [
-                // Stats + Tools + Search
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: Column(
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                     children: [
-                      statsAsync.maybeWhen(
-                        data: (stats) => Row(
-                          children: [
-                            Icon(
-                              Icons.enhanced_encryption_outlined,
-                              size: 16,
-                              color: palette.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '${stats.totalItems} items · ${AppFormatters.fileSize(stats.totalBytes)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip:
-                                  filter.isGridView ? 'List View' : 'Grid View',
-                              constraints: const BoxConstraints.tightFor(
-                                width: 34,
-                                height: 34,
-                              ),
-                              padding: EdgeInsets.zero,
-                              icon: Icon(
-                                filter.isGridView
-                                    ? Icons.view_list_outlined
-                                    : Icons.grid_view_outlined,
-                                size: 20,
-                              ),
-                              onPressed: () => ref
-                                  .read(vaultFilterProvider.notifier)
-                                  .toggleGridView(),
-                            ),
-                            IconButton(
-                              tooltip: 'New Folder',
-                              constraints: const BoxConstraints.tightFor(
-                                width: 34,
-                                height: 34,
-                              ),
-                              padding: EdgeInsets.zero,
-                              icon: const Icon(
-                                Icons.create_new_folder_outlined,
-                                size: 20,
-                              ),
-                              onPressed: _showCreateFolderDialog,
-                            ),
-                            if (prefs.vaultLockEnabled && isUnlocked)
-                              IconButton(
-                                tooltip: 'Lock Vault',
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 34,
-                                  height: 34,
-                                ),
-                                padding: EdgeInsets.zero,
-                                icon: const Icon(Icons.lock_outline, size: 20),
-                                onPressed: () {
-                                  ref
-                                      .read(vaultRepositoryProvider)
-                                      .clearPreviewCache();
-                                  ref
-                                      .read(vaultUnlockedProvider.notifier)
-                                      .lock();
-                                },
-                              ),
-                          ],
+                      // Local storage summary card
+                      Card(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: palette.outlineVariant),
                         ),
-                        orElse: () => const SizedBox.shrink(),
-                      ),
-                      const SizedBox(height: 8),
-                      SearchInputBar(
-                        controller: _searchController,
-                        hintText: 'Search files, notes, or categories...',
-                        onChanged: (q) => ref
-                            .read(vaultFilterProvider.notifier)
-                            .setSearchQuery(q),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Folders strip (long-press folder to delete)
-                foldersAsync.when(
-                  data: (folders) {
-                    return SizedBox(
-                      height: 44,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: const Text('All Folders'),
-                              selected: filter.folderId == null,
-                              onSelected: (_) => ref
-                                  .read(vaultFilterProvider.notifier)
-                                  .setFolder(null),
-                            ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
                           ),
-                          for (final folder in folders)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: GestureDetector(
-                                onLongPress: () => _confirmDeleteFolder(folder),
-                                child: ChoiceChip(
-                                  avatar: Icon(
-                                    Icons.folder_outlined,
-                                    size: 16,
-                                    color: Color(folder.colorValue),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Local storage',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${AppFormatters.fileSize(stats.totalBytes)} used',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (prefs.vaultLockEnabled && isUnlocked) ...[
+                                IconButton(
+                                  tooltip: 'Lock Vault',
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 34,
+                                    height: 34,
                                   ),
-                                  label: Text(folder.name),
-                                  selected: filter.folderId == folder.id,
-                                  onSelected: (_) => ref
-                                      .read(vaultFilterProvider.notifier)
-                                      .setFolder(
-                                        filter.folderId == folder.id
-                                            ? null
-                                            : folder.id,
+                                  padding: EdgeInsets.zero,
+                                  icon: Icon(
+                                    Icons.lock_outline,
+                                    size: 19,
+                                    color: palette.primary,
+                                  ),
+                                  onPressed: () {
+                                    ref
+                                        .read(vaultRepositoryProvider)
+                                        .clearPreviewCache();
+                                    ref
+                                        .read(vaultUnlockedProvider.notifier)
+                                        .lock();
+                                  },
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: palette.container,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${stats.totalItems} ${stats.totalItems == 1 ? 'item' : 'items'}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: palette.onContainer,
+                                        fontWeight: FontWeight.w600,
+                                        fontFamily: 'monospace',
                                       ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                  loading: () => const SizedBox(height: 44),
-                  error: (_, _) => const SizedBox.shrink(),
-                ),
-
-                // File type & Favourites filter chips
-                SizedBox(
-                  height: 46,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    children: [
-                      FilterChip(
-                        avatar: Icon(
-                          filter.favouritesOnly
-                              ? Icons.star
-                              : Icons.star_border,
-                          size: 16,
-                        ),
-                        label: const Text('Favourites'),
-                        selected: filter.favouritesOnly,
-                        onSelected: (_) => ref
-                            .read(vaultFilterProvider.notifier)
-                            .toggleFavouritesOnly(),
-                      ),
-                      const SizedBox(width: 8),
-                      for (final type in VaultItemType.values)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(_labelForType(type)),
-                            selected: filter.itemType == type,
-                            onSelected: (_) => ref
-                                .read(vaultFilterProvider.notifier)
-                                .setItemType(
-                                  filter.itemType == type ? null : type,
-                                ),
+                            ],
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Category pills: All, Images, Notes, Docs (+ Folder selector)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _VaultCategoryPill(
+                              label: 'All',
+                              selected: _selectedTab == _VaultTabFilter.all,
+                              palette: palette,
+                              onTap: () => setState(
+                                () => _selectedTab = _VaultTabFilter.all,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _VaultCategoryPill(
+                              label: 'Images',
+                              selected: _selectedTab == _VaultTabFilter.images,
+                              palette: palette,
+                              onTap: () => setState(
+                                () => _selectedTab = _VaultTabFilter.images,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _VaultCategoryPill(
+                              label: 'Notes',
+                              selected: _selectedTab == _VaultTabFilter.notes,
+                              palette: palette,
+                              onTap: () => setState(
+                                () => _selectedTab = _VaultTabFilter.notes,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _VaultCategoryPill(
+                              label: 'Docs',
+                              selected: _selectedTab == _VaultTabFilter.docs,
+                              palette: palette,
+                              onTap: () => setState(
+                                () => _selectedTab = _VaultTabFilter.docs,
+                              ),
+                            ),
+                            if ((foldersAsync.value ?? []).isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              ActionChip(
+                                avatar: Icon(
+                                  Icons.folder_outlined,
+                                  size: 16,
+                                  color: palette.primary,
+                                ),
+                                label: Text(
+                                  filter.folderId == null
+                                      ? 'Folders'
+                                      : (foldersAsync.value!
+                                              .where((f) =>
+                                                  f.id == filter.folderId)
+                                              .firstOrNull
+                                              ?.name ??
+                                          'Folder'),
+                                ),
+                                onPressed: () => _showFolderFilterDialog(
+                                  foldersAsync.value ?? [],
+                                  filter.folderId,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Vault items feed
+                      if (itemsAsync.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (visibleItems.isEmpty)
+                        Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: palette.outlineVariant),
+                          ),
+                          child: EmptyStateView(
+                            icon: Icons.folder_off_outlined,
+                            title: 'Your Vault is Empty',
+                            message:
+                                'Type a note below or tap the paperclip to import PDFs, photos, videos, or documents securely on your device.',
+                            actionLabel: 'Import Files',
+                            onAction: _showAttachOptionsSheet,
+                          ),
+                        )
+                      else
+                        for (final item in visibleItems) ...[
+                          _VaultFeedCard(
+                            item: item,
+                            palette: palette,
+                            onTap: () => _openPreview(item),
+                            onToggleFav: () => _toggleFavourite(item),
+                            onMenuAction: (action) =>
+                                _handleItemAction(item, action),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                     ],
                   ),
                 ),
 
-                // Items list or grid
-                Expanded(
-                  child: itemsAsync.when(
-                    data: (items) {
-                      if (items.isEmpty) {
-                        return EmptyStateView(
-                          icon: Icons.folder_off_outlined,
-                          title: 'Your Vault is Empty',
-                          message:
-                              'Import PDFs, photos, videos, documents, or create encrypted notes. Everything stays private on your device.',
-                          actionLabel: 'Add to Vault',
-                          onAction: _showAddOptionsSheet,
-                        );
-                      }
-
-                      if (filter.isGridView) {
-                        return GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 10,
-                            crossAxisSpacing: 10,
-                            childAspectRatio: 0.88,
+                // Pinned bottom chat-like note & attachment capture bar
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_pendingFile != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                          itemCount: items.length,
-                          itemBuilder: (context, index) => _VaultGridCard(
-                            item: items[index],
-                            onTap: () => _openPreview(items[index]),
-                            onToggleFav: () => _toggleFavourite(items[index]),
-                            onMenuAction: (action) =>
-                                _handleItemAction(items[index], action),
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: palette.container,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        );
-                      }
-
-                      return ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-                        itemCount: items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) => _VaultListCard(
-                          item: items[index],
-                          onTap: () => _openPreview(items[index]),
-                          onToggleFav: () => _toggleFavourite(items[index]),
-                          onMenuAction: (action) =>
-                              _handleItemAction(items[index], action),
+                          child: Row(
+                            children: [
+                              Icon(Icons.attach_file,
+                                  size: 16, color: palette.primary),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${_pendingFile!.name} · ${AppFormatters.fileSize(_pendingFile!.size)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: palette.onContainer,
+                                        fontFamily: 'monospace',
+                                      ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () =>
+                                    setState(() => _pendingFile = null),
+                                child: Icon(
+                                  Icons.close,
+                                  size: 16,
+                                  color: palette.onContainer,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      );
-                    },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (err, _) =>
-                        Center(child: Text('Error loading vault: $err')),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: palette.outlineVariant),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                key: const Key('vault_quick_input'),
+                                controller: _noteController,
+                                onSubmitted: (_) => _submitQuickCapture(),
+                                decoration: const InputDecoration(
+                                  hintText: 'Type a note to mark in vault...',
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: false,
+                                  contentPadding:
+                                      EdgeInsets.symmetric(horizontal: 6),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              key: const Key('vault_attach_button'),
+                              tooltip: 'Attach file or photo',
+                              style: IconButton.styleFrom(
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerLow,
+                              ),
+                              onPressed: _showAttachOptionsSheet,
+                              icon: const Icon(Icons.attach_file, size: 20),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              key: const Key('vault_send_button'),
+                              tooltip: 'Save and mark in vault',
+                              style: IconButton.styleFrom(
+                                backgroundColor: palette.primary,
+                                foregroundColor: palette.onPrimary,
+                              ),
+                              onPressed: _submitQuickCapture,
+                              icon: const Icon(Icons.arrow_upward, size: 19),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
-      floatingActionButton: needsUnlock
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: 'vault_fab',
-              backgroundColor: palette.primary,
-              foregroundColor: palette.onPrimary,
-              onPressed: _showAddOptionsSheet,
-              icon: const Icon(Icons.add),
-              label: const Text('Add'),
             ),
     );
   }
@@ -320,6 +418,231 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     await ref
         .read(vaultRepositoryProvider)
         .toggleFavourite(item.id, !item.isFavourite);
+  }
+
+  Future<void> _submitQuickCapture() async {
+    final text = _noteController.text.trim();
+    final pending = _pendingFile;
+    if (text.isEmpty && pending == null) return;
+
+    final repo = ref.read(vaultRepositoryProvider);
+    final prefs = ref.read(appPreferencesProvider);
+    final filter = ref.read(vaultFilterProvider);
+
+    if (pending != null) {
+      final id = await repo.importLocalFile(
+        file: pending.file,
+        displayName: text.isNotEmpty ? text : pending.name,
+        folderId: filter.folderId,
+        category: 'Marked',
+        encrypt: prefs.encryptVaultFiles,
+      );
+      await repo.toggleFavourite(id, true);
+    } else {
+      final id = await repo.createNote(
+        title: text.length > 60 ? '${text.substring(0, 60)}...' : text,
+        content: text,
+        folderId: filter.folderId,
+        category: 'Notes',
+        encrypt: prefs.encryptVaultFiles,
+      );
+      await repo.toggleFavourite(id, true);
+    }
+
+    _noteController.clear();
+    if (mounted) setState(() => _pendingFile = null);
+  }
+
+  Future<void> _showAttachOptionsSheet() async {
+    final prefs = ref.read(appPreferencesProvider);
+    final filter = ref.read(vaultFilterProvider);
+    final repo = ref.read(vaultRepositoryProvider);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.upload_file),
+                title: const Text('Import Files (PDF, Docs, Any)'),
+                subtitle: const Text('Stored privately with AES-256 encryption'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final picked = await FilePicker.pickFiles(
+                      dialogTitle: 'Select files for Personal Vault',
+                    );
+                    if (picked.isEmpty) return;
+                    if (picked.length == 1 && picked.first.path != null) {
+                      final file = File(picked.first.path!);
+                      setState(() {
+                        _pendingFile = (
+                          name: picked.first.name,
+                          file: file,
+                          size: file.lengthSync(),
+                        );
+                      });
+                    } else {
+                      var count = 0;
+                      for (final f in picked) {
+                        if (f.path != null) {
+                          await repo.importLocalFile(
+                            file: File(f.path!),
+                            displayName: f.name,
+                            folderId: filter.folderId,
+                            encrypt: prefs.encryptVaultFiles,
+                          );
+                        } else {
+                          final bytes = await f.readAsBytes();
+                          await repo.importBytes(
+                            bytes: bytes,
+                            originalFileName: f.name,
+                            folderId: filter.folderId,
+                            encrypt: prefs.encryptVaultFiles,
+                          );
+                        }
+                        count++;
+                      }
+                      if (count > 0 && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Imported $count file(s)')),
+                        );
+                      }
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Import failed: $e')),
+                      );
+                    }
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Import Photo from Gallery'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final picked = await ImagePicker()
+                        .pickImage(source: ImageSource.gallery);
+                    if (picked != null && mounted) {
+                      final file = File(picked.path);
+                      setState(() {
+                        _pendingFile = (
+                          name: picked.name,
+                          file: file,
+                          size: file.lengthSync(),
+                        );
+                      });
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Photo import failed: $e')),
+                      );
+                    }
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Capture Photo with Camera'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final count = await repo.importMediaFromImagePicker(
+                      source: ImageSource.camera,
+                      isVideo: false,
+                      folderId: filter.folderId,
+                      encrypt: prefs.encryptVaultFiles,
+                    );
+                    if (count > 0 && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Photo captured to Vault')),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Camera capture failed: $e')),
+                      );
+                    }
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.videocam_outlined),
+                title: const Text('Import Video from Gallery'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final count = await repo.importMediaFromImagePicker(
+                      source: ImageSource.gallery,
+                      isVideo: true,
+                      folderId: filter.folderId,
+                      encrypt: prefs.encryptVaultFiles,
+                    );
+                    if (count > 0 && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Video added to Vault')),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Video import failed: $e')),
+                      );
+                    }
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.create_new_folder_outlined),
+                title: const Text('Create New Folder'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showCreateFolderDialog();
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showFolderFilterDialog(
+    List<VaultFolder> folders,
+    int? currentFolderId,
+  ) async {
+    final chosen = await showDialog<int?>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Filter by Folder'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, -1),
+            child: const Text('All Folders'),
+          ),
+          for (final f in folders)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, f.id),
+              child: Text(f.name),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null) {
+      ref
+          .read(vaultFilterProvider.notifier)
+          .setFolder(chosen == -1 ? null : chosen);
+    }
   }
 
   Future<void> _handleItemAction(VaultItem item, String action) async {
@@ -343,141 +666,6 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     }
   }
 
-  Future<void> _showAddOptionsSheet() async {
-    final prefs = ref.read(appPreferencesProvider);
-    final filter = ref.read(vaultFilterProvider);
-    final repo = ref.read(vaultRepositoryProvider);
-
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 8),
-                ListTile(
-                  leading: const Icon(Icons.upload_file),
-                  title: const Text('Import Files (PDF, Docs, Any)'),
-                  subtitle: const Text('Copied into encrypted private storage'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    try {
-                      final count = await repo.importFromFilePicker(
-                        folderId: filter.folderId,
-                        encrypt: prefs.encryptVaultFiles,
-                      );
-                      if (count > 0 && mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Imported $count file(s)')),
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Import failed: $e')),
-                        );
-                      }
-                    }
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: const Text('Import Photo from Gallery'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    try {
-                      final count = await repo.importMediaFromImagePicker(
-                        source: ImageSource.gallery,
-                        isVideo: false,
-                        folderId: filter.folderId,
-                        encrypt: prefs.encryptVaultFiles,
-                      );
-                      if (count > 0 && mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Photo added to Vault')),
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Photo import failed: $e')),
-                        );
-                      }
-                    }
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.camera_alt_outlined),
-                  title: const Text('Capture Photo with Camera'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    try {
-                      final count = await repo.importMediaFromImagePicker(
-                        source: ImageSource.camera,
-                        isVideo: false,
-                        folderId: filter.folderId,
-                        encrypt: prefs.encryptVaultFiles,
-                      );
-                      if (count > 0 && mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Photo captured to Vault')),
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Camera capture failed: $e')),
-                        );
-                      }
-                    }
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.videocam_outlined),
-                  title: const Text('Import Video from Gallery'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    try {
-                      final count = await repo.importMediaFromImagePicker(
-                        source: ImageSource.gallery,
-                        isVideo: true,
-                        folderId: filter.folderId,
-                        encrypt: prefs.encryptVaultFiles,
-                      );
-                      if (count > 0 && mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Video added to Vault')),
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Video import failed: $e')),
-                        );
-                      }
-                    }
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.note_add_outlined),
-                  title: const Text('New Personal Note'),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _showCreateNoteDialog();
-                  },
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Future<void> _showCreateFolderDialog() async {
     final name = await showDialog<String>(
       context: context,
@@ -490,39 +678,6 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     );
     if (name != null && name.isNotEmpty) {
       await ref.read(vaultRepositoryProvider).createFolder(name: name);
-    }
-  }
-
-  Future<void> _confirmDeleteFolder(VaultFolder folder) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Delete Folder?',
-      message:
-          'Delete folder "${folder.name}"? Files inside will stay safely in the Vault.',
-    );
-    if (confirmed) {
-      if (ref.read(vaultFilterProvider).folderId == folder.id) {
-        ref.read(vaultFilterProvider.notifier).setFolder(null);
-      }
-      await ref.read(vaultRepositoryProvider).deleteFolder(folder.id);
-    }
-  }
-
-  Future<void> _showCreateNoteDialog() async {
-    final prefs = ref.read(appPreferencesProvider);
-    final filter = ref.read(vaultFilterProvider);
-
-    final result = await showDialog<({String title, String content})>(
-      context: context,
-      builder: (_) => const _NewNoteDialog(),
-    );
-    if (result != null && result.title.isNotEmpty) {
-      await ref.read(vaultRepositoryProvider).createNote(
-            title: result.title,
-            content: result.content,
-            folderId: filter.folderId,
-            encrypt: prefs.encryptVaultFiles,
-          );
     }
   }
 
@@ -566,168 +721,303 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           .moveToFolder(item.id, selected == -1 ? null : selected);
     }
   }
-
-  String _labelForType(VaultItemType type) {
-    return switch (type) {
-      VaultItemType.pdf => 'PDFs',
-      VaultItemType.image => 'Images',
-      VaultItemType.video => 'Videos',
-      VaultItemType.document => 'Docs',
-      VaultItemType.note => 'Notes',
-      VaultItemType.other => 'Other',
-    };
-  }
 }
 
-class _VaultListCard extends StatelessWidget {
-  const _VaultListCard({
-    required this.item,
+class _VaultCategoryPill extends StatelessWidget {
+  const _VaultCategoryPill({
+    required this.label,
+    required this.selected,
+    required this.palette,
     required this.onTap,
-    required this.onToggleFav,
-    required this.onMenuAction,
   });
 
-  final VaultItem item;
+  final String label;
+  final bool selected;
+  final ModulePalette palette;
   final VoidCallback onTap;
-  final VoidCallback onToggleFav;
-  final ValueChanged<String> onMenuAction;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
       onTap: onTap,
-      child: Row(
-        children: [
-          _VaultTypeIcon(type: item.itemType),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${item.category} • ${AppFormatters.fileSize(item.sizeBytes)}${item.isEncrypted ? ' • Encrypted' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-              ],
-            ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? palette.primary : palette.surfaceLow,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? palette.primary : palette.outlineVariant,
           ),
-          IconButton(
-            tooltip: item.isFavourite ? 'Remove favourite' : 'Mark favourite',
-            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              item.isFavourite ? Icons.star : Icons.star_border,
-              color: item.isFavourite ? Colors.amber : null,
-              size: 20,
-            ),
-            onPressed: onToggleFav,
-          ),
-          PopupMenuButton<String>(
-            padding: EdgeInsets.zero,
-            onSelected: onMenuAction,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'preview', child: Text('Preview')),
-              PopupMenuItem(value: 'rename', child: Text('Rename')),
-              PopupMenuItem(value: 'move', child: Text('Move to Folder')),
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
-          ),
-        ],
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: selected ? palette.onPrimary : palette.onContainer,
+              ),
+        ),
       ),
     );
   }
 }
 
-class _VaultGridCard extends StatelessWidget {
-  const _VaultGridCard({
+class _VaultFeedCard extends StatelessWidget {
+  const _VaultFeedCard({
     required this.item,
+    required this.palette,
     required this.onTap,
     required this.onToggleFav,
     required this.onMenuAction,
   });
 
   final VaultItem item;
+  final ModulePalette palette;
   final VoidCallback onTap;
   final VoidCallback onToggleFav;
   final ValueChanged<String> onMenuAction;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final tagLabel = switch (item.itemType) {
+      VaultItemType.image => 'Marked · Image',
+      VaultItemType.note => 'Marked · Note',
+      VaultItemType.pdf || VaultItemType.document => 'Marked · Docs',
+      VaultItemType.video => 'Marked · Video',
+      VaultItemType.other => 'Marked · File',
+    };
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: palette.outlineVariant),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _VaultTypeIcon(type: item.itemType),
-              const Spacer(),
-              IconButton(
-                constraints:
-                    const BoxConstraints.tightFor(width: 30, height: 30),
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  item.isFavourite ? Icons.star : Icons.star_border,
-                  color: item.isFavourite ? Colors.amber : null,
-                  size: 19,
-                ),
-                onPressed: onToggleFav,
-              ),
-              PopupMenuButton<String>(
-                padding: EdgeInsets.zero,
-                iconSize: 19,
-                onSelected: onMenuAction,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Rename')),
-                  PopupMenuItem(value: 'move', child: Text('Move')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: onToggleFav,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.container,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                item.isFavourite
+                                    ? Icons.bookmark
+                                    : Icons.bookmark_border,
+                                size: 14,
+                                color: palette.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  tagLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: palette.onContainer,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    AppFormatters.relativeDay(item.updatedAt),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      onSelected: onMenuAction,
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'preview', child: Text('Open')),
+                        PopupMenuItem(value: 'rename', child: Text('Rename')),
+                        PopupMenuItem(
+                            value: 'move', child: Text('Move to Folder')),
+                        PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${item.itemType.name.toUpperCase()} • ${AppFormatters.fileSize(item.sizeBytes)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+              const SizedBox(height: 10),
+              if (item.itemType == VaultItemType.image &&
+                  item.relativePath.isNotEmpty) ...[
+                _VaultCardImagePreview(item: item),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.originalFileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall?.copyWith(
+                          fontFamily: 'monospace',
+                        ),
+                      ),
                     ),
-              ),
+                    const SizedBox(width: 8),
+                    Text(
+                      AppFormatters.fileSize(item.sizeBytes),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (item.itemType != VaultItemType.note) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surfaceLow,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: palette.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          item.itemType == VaultItemType.video
+                              ? Icons.videocam_outlined
+                              : Icons.description_outlined,
+                          size: 16,
+                          color: palette.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            item.originalFileName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          AppFormatters.fileSize(item.sizeBytes),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ],
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _VaultCardImagePreview extends ConsumerStatefulWidget {
+  const _VaultCardImagePreview({required this.item});
+  final VaultItem item;
+
+  @override
+  ConsumerState<_VaultCardImagePreview> createState() =>
+      _VaultCardImagePreviewState();
+}
+
+class _VaultCardImagePreviewState
+    extends ConsumerState<_VaultCardImagePreview> {
+  late Future<Uint8List> _bytesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytesFuture = ref.read(vaultRepositoryProvider).readFileBytes(widget.item);
+  }
+
+  @override
+  void didUpdateWidget(covariant _VaultCardImagePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.item.updatedAt != widget.item.updatedAt) {
+      _bytesFuture =
+          ref.read(vaultRepositoryProvider).readFileBytes(widget.item);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: _bytesFuture,
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return Container(
+            height: 140,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Center(child: Icon(Icons.image_outlined)),
+          );
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.memory(
+            snap.data!,
+            height: 150,
+            width: double.infinity,
+            fit: BoxFit.cover,
+          ),
+        );
+      },
     );
   }
 }
@@ -788,96 +1078,6 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
           child: Text(widget.confirmLabel),
         ),
       ],
-    );
-  }
-}
-
-class _NewNoteDialog extends StatefulWidget {
-  const _NewNoteDialog();
-
-  @override
-  State<_NewNoteDialog> createState() => _NewNoteDialogState();
-}
-
-class _NewNoteDialogState extends State<_NewNoteDialog> {
-  final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _bodyController = TextEditingController();
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _bodyController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('New Encrypted Note'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _titleController,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _bodyController,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Content',
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            (
-              title: _titleController.text.trim(),
-              content: _bodyController.text,
-            ),
-          ),
-          child: const Text('Save'),
-        ),
-      ],
-    );
-  }
-}
-
-class _VaultTypeIcon extends StatelessWidget {
-  const _VaultTypeIcon({required this.type});
-
-  final VaultItemType type;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = switch (type) {
-      VaultItemType.pdf => (Icons.picture_as_pdf_rounded, Colors.redAccent),
-      VaultItemType.image => (Icons.image_rounded, Colors.teal),
-      VaultItemType.video => (Icons.videocam_rounded, Colors.deepPurple),
-      VaultItemType.document => (Icons.description_rounded, Colors.blue),
-      VaultItemType.note => (Icons.sticky_note_2_rounded, Colors.amber.shade700),
-      VaultItemType.other => (Icons.insert_drive_file_rounded, Colors.blueGrey),
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, color: color, size: 20),
     );
   }
 }

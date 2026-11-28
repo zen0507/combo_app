@@ -29,7 +29,7 @@ class _FakeSecretStore implements SecretStore {
 }
 
 void main() {
-  testWidgets('VaultScreen creates and displays an encrypted note',
+  testWidgets('VaultScreen creates and displays an encrypted note via quick capture',
       (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
 
@@ -47,25 +47,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Your Vault is Empty'), findsOneWidget);
-
-    await tester.tap(find.text('Add'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('New Personal Note'));
-    await tester.pumpAndSettle();
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Images'), findsOneWidget);
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Docs'), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Title'),
-      'WiFi Password',
+      find.byKey(const Key('vault_quick_input')),
+      'Wi-Fi router admin password',
     );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Content'),
-      'OfflineSecret123',
-    );
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byKey(const Key('vault_send_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('WiFi Password'), findsOneWidget);
+    expect(find.text('Wi-Fi router admin password'), findsOneWidget);
+    expect(find.text('Marked · Note'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

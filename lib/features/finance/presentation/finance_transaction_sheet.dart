@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/finance_tables.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
 
@@ -99,14 +100,41 @@ class _TransactionEditorSheetState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.existing == null
-                    ? 'New Transaction'
-                    : 'Edit Transaction',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    widget.existing == null
+                        ? 'New Transaction'
+                        : 'Edit Transaction',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (widget.existing != null)
+                    IconButton(
+                      tooltip: 'Delete Transaction',
+                      icon: Icon(
+                        Icons.delete_outline,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      onPressed: () async {
+                        final ok = await showConfirmDialog(
+                          context,
+                          title: 'Delete Transaction?',
+                          message:
+                              'Remove "${widget.existing!.title}" from your ledger?',
+                        );
+                        if (ok && context.mounted) {
+                          await ref
+                              .read(financeRepositoryProvider)
+                              .deleteTransaction(widget.existing!.id);
+                          if (context.mounted) Navigator.pop(context);
+                        }
+                      },
+                    ),
+                ],
               ),
               const SizedBox(height: 16),
               SegmentedButton<TransactionType>(

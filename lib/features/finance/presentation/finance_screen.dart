@@ -15,8 +15,11 @@ import '../viewmodel/finance_viewmodel.dart';
 import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
-/// Money (Finance Management) screen styled with the Fresh Emerald Jade theme,
-/// responsive balance & monthly budget card, charts, filters, and grouped entries.
+/// Money (Finance Management) screen matching Screenshot 1:
+/// - Emerald Jade background (#F6FBF7) & subtle borders (#C2DFCE)
+/// - Balance card with + Add ₹ pill, Money in / Spent cards, Monthly budget bar
+/// - Clean Recent entries card (green income, red expenses)
+/// - Expandable Charts & Filters drawer keeping full analytics accessible
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
@@ -26,6 +29,7 @@ class FinanceScreen extends ConsumerStatefulWidget {
 
 class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   final TextEditingController _searchController = TextEditingController();
+  bool _showAnalyticsAndFilters = false;
 
   @override
   void dispose() {
@@ -60,7 +64,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         palette: palette,
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           // Balance & Budget Summary Card
           _MoneyHeroCard(
@@ -73,132 +77,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             onAddEntry: () => showTransactionEditorSheet(context),
             onEditBudget: () => _showBudgetDialog(prefs.monthlyBudget),
           ),
-          const SizedBox(height: 12),
-
-          // Quick Tools + Period Switcher
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ActionChip(
-                  avatar: const Icon(Icons.category_outlined, size: 16),
-                  label: const Text('Categories'),
-                  onPressed: _showCategoriesDialog,
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: const Icon(Icons.date_range_outlined, size: 16),
-                  label: const Text('Date Range'),
-                  onPressed: _pickCustomDateRange,
-                ),
-                const SizedBox(width: 8),
-                SegmentedButton<FinancePeriod>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                        value: FinancePeriod.daily, label: Text('Daily')),
-                    ButtonSegment(
-                        value: FinancePeriod.weekly, label: Text('Weekly')),
-                    ButtonSegment(
-                        value: FinancePeriod.monthly, label: Text('Monthly')),
-                    ButtonSegment(
-                        value: FinancePeriod.all, label: Text('All')),
-                  ],
-                  selected: {
-                    filter.period == FinancePeriod.custom
-                        ? FinancePeriod.all
-                        : filter.period,
-                  },
-                  onSelectionChanged: (set) => ref
-                      .read(financeFilterProvider.notifier)
-                      .setPeriod(set.first),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Financial Insights Charts
-          FinanceChartsCard(
-            summary: periodSummary,
-            transactions: transactions,
-            currencySymbol: prefs.currencySymbol,
-            chartType: filter.chartType,
-            onChartTypeChanged: (t) =>
-                ref.read(financeFilterProvider.notifier).setChartType(t),
-          ),
-          const SizedBox(height: 16),
-
-          // Search + Category Filters
-          SearchInputBar(
-            controller: _searchController,
-            hintText: 'Search transactions or notes...',
-            onChanged: (q) =>
-                ref.read(financeFilterProvider.notifier).setSearchQuery(q),
-          ),
-          const SizedBox(height: 10),
-
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: const Text('All Types'),
-                  selected: filter.typeFilter == null,
-                  onSelected: (_) => ref
-                      .read(financeFilterProvider.notifier)
-                      .setTypeFilter(null),
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('Income'),
-                  selected: filter.typeFilter == TransactionType.income,
-                  onSelected: (_) => ref
-                      .read(financeFilterProvider.notifier)
-                      .setTypeFilter(
-                        filter.typeFilter == TransactionType.income
-                            ? null
-                            : TransactionType.income,
-                      ),
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('Expenses'),
-                  selected: filter.typeFilter == TransactionType.expense,
-                  onSelected: (_) => ref
-                      .read(financeFilterProvider.notifier)
-                      .setTypeFilter(
-                        filter.typeFilter == TransactionType.expense
-                            ? null
-                            : TransactionType.expense,
-                      ),
-                ),
-                const SizedBox(width: 8),
-                ...?categoriesAsync.value
-                    ?.where(
-                      (c) =>
-                          filter.typeFilter == null ||
-                          c.type == filter.typeFilter,
-                    )
-                    .map(
-                      (cat) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(cat.name),
-                          selected: filter.categoryId == cat.id,
-                          onSelected: (_) => ref
-                              .read(financeFilterProvider.notifier)
-                              .setCategoryId(
-                                filter.categoryId == cat.id ? null : cat.id,
-                              ),
-                        ),
-                      ),
-                    ),
-              ],
-            ),
-          ),
           const SizedBox(height: 18),
 
+          // Recent entries header + optional Insights & Filters toggle
           Row(
             children: [
               Expanded(
@@ -212,14 +93,149 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       ?.copyWith(fontWeight: FontWeight.w500),
                 ),
               ),
-              Text(
-                monthLabel,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: palette.primary,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => setState(
+                  () => _showAnalyticsAndFilters = !_showAnalyticsAndFilters,
+                ),
+                icon: Icon(
+                  _showAnalyticsAndFilters
+                      ? Icons.expand_less
+                      : Icons.bar_chart_rounded,
+                  size: 18,
+                ),
+                label: Text(
+                  _showAnalyticsAndFilters ? 'Hide charts' : monthLabel,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
               ),
             ],
           ),
+
+          if (_showAnalyticsAndFilters) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.category_outlined, size: 16),
+                    label: const Text('Categories'),
+                    onPressed: _showCategoriesDialog,
+                  ),
+                  const SizedBox(width: 8),
+                  ActionChip(
+                    avatar: const Icon(Icons.date_range_outlined, size: 16),
+                    label: const Text('Date Range'),
+                    onPressed: _pickCustomDateRange,
+                  ),
+                  const SizedBox(width: 8),
+                  SegmentedButton<FinancePeriod>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                          value: FinancePeriod.daily, label: Text('Daily')),
+                      ButtonSegment(
+                          value: FinancePeriod.weekly, label: Text('Weekly')),
+                      ButtonSegment(
+                          value: FinancePeriod.monthly, label: Text('Monthly')),
+                      ButtonSegment(
+                          value: FinancePeriod.all, label: Text('All')),
+                    ],
+                    selected: {
+                      filter.period == FinancePeriod.custom
+                          ? FinancePeriod.all
+                          : filter.period,
+                    },
+                    onSelectionChanged: (set) => ref
+                        .read(financeFilterProvider.notifier)
+                        .setPeriod(set.first),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            FinanceChartsCard(
+              summary: periodSummary,
+              transactions: transactions,
+              currencySymbol: prefs.currencySymbol,
+              chartType: filter.chartType,
+              onChartTypeChanged: (t) =>
+                  ref.read(financeFilterProvider.notifier).setChartType(t),
+            ),
+            const SizedBox(height: 12),
+            SearchInputBar(
+              controller: _searchController,
+              hintText: 'Search transactions or notes...',
+              onChanged: (q) =>
+                  ref.read(financeFilterProvider.notifier).setSearchQuery(q),
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('All Types'),
+                    selected: filter.typeFilter == null,
+                    onSelected: (_) => ref
+                        .read(financeFilterProvider.notifier)
+                        .setTypeFilter(null),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Income'),
+                    selected: filter.typeFilter == TransactionType.income,
+                    onSelected: (_) => ref
+                        .read(financeFilterProvider.notifier)
+                        .setTypeFilter(
+                          filter.typeFilter == TransactionType.income
+                              ? null
+                              : TransactionType.income,
+                        ),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Expenses'),
+                    selected: filter.typeFilter == TransactionType.expense,
+                    onSelected: (_) => ref
+                        .read(financeFilterProvider.notifier)
+                        .setTypeFilter(
+                          filter.typeFilter == TransactionType.expense
+                              ? null
+                              : TransactionType.expense,
+                        ),
+                  ),
+                  const SizedBox(width: 8),
+                  ...?categoriesAsync.value
+                      ?.where(
+                        (c) =>
+                            filter.typeFilter == null ||
+                            c.type == filter.typeFilter,
+                      )
+                      .map(
+                        (cat) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(cat.name),
+                            selected: filter.categoryId == cat.id,
+                            onSelected: (_) => ref
+                                .read(financeFilterProvider.notifier)
+                                .setCategoryId(
+                                  filter.categoryId == cat.id ? null : cat.id,
+                                ),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
 
           if (transactionsAsync.isLoading)
@@ -232,9 +248,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               ),
               child: EmptyStateView(
                 icon: Icons.account_balance_wallet_outlined,
-                title: 'No Transactions Found',
+                title: 'No Transactions Yet',
                 message:
-                    'Add income or expenses to track your cash flow and category breakdowns.',
+                    'Tap + Add ${prefs.currencySymbol} above to log income or expenses on this device.',
                 actionLabel: 'Add ${prefs.currencySymbol}',
                 onAction: () => showTransactionEditorSheet(context),
               ),
@@ -270,14 +286,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               ),
             ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'finance_fab',
-        backgroundColor: palette.primary,
-        foregroundColor: palette.onPrimary,
-        onPressed: () => showTransactionEditorSheet(context),
-        icon: const Icon(Icons.add),
-        label: Text('Add ${prefs.currencySymbol}'),
       ),
     );
   }
@@ -416,6 +424,7 @@ class _MoneyHeroCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
+                  key: const Key('money_add_button'),
                   style: FilledButton.styleFrom(
                     backgroundColor: palette.primary,
                     foregroundColor: palette.onPrimary,
@@ -547,7 +556,7 @@ class _MoneyHeroCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Monthly budget (tap to edit)',
+                          'Monthly budget',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.labelSmall?.copyWith(
@@ -614,6 +623,7 @@ class _MoneyEntryRow extends StatelessWidget {
 
     return InkWell(
       onTap: onEdit,
+      onLongPress: onDelete,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
@@ -631,7 +641,7 @@ class _MoneyEntryRow extends StatelessWidget {
                 size: 18,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -655,20 +665,13 @@ class _MoneyEntryRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Text(
               '${isIncome ? '+' : '-'}${AppFormatters.currency(tx.amount, symbol: currencySymbol)}',
               style: textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: isIncome ? palette.primary : colorScheme.error,
               ),
-            ),
-            IconButton(
-              tooltip: 'Delete transaction',
-              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-              padding: EdgeInsets.zero,
-              icon: const Icon(Icons.delete_outline, size: 18),
-              onPressed: onDelete,
             ),
           ],
         ),

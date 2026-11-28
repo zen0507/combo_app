@@ -88,7 +88,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byKey(const Key('tasks_full_editor_btn')));
     await tester.pumpAndSettle();
 
     await tester.enterText(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/task_tables.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../data/task_repository.dart';
 import '../viewmodel/task_viewmodel.dart';
 
@@ -83,12 +84,39 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.existing == null ? 'New Task' : 'Edit Task',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  widget.existing == null ? 'New Task' : 'Edit Task',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                if (widget.existing != null)
+                  IconButton(
+                    tooltip: 'Delete Task',
+                    icon: Icon(
+                      Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: () async {
+                      final ok = await showConfirmDialog(
+                        context,
+                        title: 'Delete Task?',
+                        message:
+                            'Delete "${widget.existing!.title}" and its subtasks?',
+                      );
+                      if (ok && context.mounted) {
+                        await ref
+                            .read(taskRepositoryProvider)
+                            .deleteTask(widget.existing!);
+                        if (context.mounted) Navigator.pop(context);
+                      }
+                    },
+                  ),
+              ],
             ),
             const SizedBox(height: 14),
             Flexible(
