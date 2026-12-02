@@ -53,6 +53,7 @@ class FinanceRepository {
   Future<int> createCategory({
     required String name,
     required TransactionType type,
+    double budgetAmount = 0.0,
     int colorValue = 0xFF1D5D9B,
     String iconName = 'category',
   }) {
@@ -60,11 +61,35 @@ class FinanceRepository {
       FinanceCategoriesCompanion.insert(
         name: name.trim(),
         type: type,
+        budgetAmount: Value(budgetAmount < 0 ? 0.0 : budgetAmount),
         colorValue: Value(colorValue),
         iconName: Value(iconName),
         isDefault: const Value(false),
       ),
     );
+  }
+
+  Future<int> updateCategoryBudget(int id, double budgetAmount) {
+    return _financeDao.updateCategory(
+      id,
+      FinanceCategoriesCompanion(
+        budgetAmount: Value(budgetAmount < 0 ? 0.0 : budgetAmount),
+      ),
+    );
+  }
+
+  Future<void> splitBudgetEqually(double totalBudget) async {
+    final cats = (await _financeDao.getAllCategories())
+        .where((c) => c.type == TransactionType.expense)
+        .toList();
+    if (cats.isEmpty || totalBudget < 0) return;
+    final perCat = (totalBudget / cats.length).roundToDouble();
+    for (var i = 0; i < cats.length; i++) {
+      final share = i == cats.length - 1
+          ? (totalBudget - perCat * (cats.length - 1)).clamp(0.0, double.infinity)
+          : perCat;
+      await updateCategoryBudget(cats[i].id, share);
+    }
   }
 
   Future<int> deleteCategory(int id) => _financeDao.deleteCategory(id);

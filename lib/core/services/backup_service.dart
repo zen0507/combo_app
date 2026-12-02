@@ -174,6 +174,7 @@ class BackupService {
                 'type': c.type.name,
                 'iconName': c.iconName,
                 'colorValue': c.colorValue,
+                'budgetAmount': c.budgetAmount,
                 'isDefault': c.isDefault,
                 'createdAt': c.createdAt.toIso8601String(),
               })
@@ -426,6 +427,8 @@ class BackupService {
                 type: TransactionType.values.byName(c['type'] as String),
                 iconName: Value(c['iconName'] as String? ?? 'category'),
                 colorValue: Value(c['colorValue'] as int? ?? 0xFF1D5D9B),
+                budgetAmount:
+                    Value((c['budgetAmount'] as num?)?.toDouble() ?? 0.0),
                 isDefault: Value(c['isDefault'] as bool? ?? false),
                 createdAt: Value(DateTime.parse(c['createdAt'] as String)),
               ),

@@ -57,6 +57,10 @@ class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
     return into(financeCategories).insert(entry);
   }
 
+  Future<int> updateCategory(int id, FinanceCategoriesCompanion entry) {
+    return (update(financeCategories)..where((t) => t.id.equals(id))).write(entry);
+  }
+
   Future<int> deleteCategory(int id) {
     return (delete(financeCategories)..where((t) => t.id.equals(id))).go();
   }

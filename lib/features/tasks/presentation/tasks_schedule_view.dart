@@ -6,6 +6,7 @@ import '../../../core/database/daos/task_dao.dart';
 import '../../../core/database/tables/task_tables.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../data/task_repository.dart';
 import '../viewmodel/task_viewmodel.dart';
 import 'add_task_screen.dart';
@@ -162,6 +163,16 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                   context,
                   allTasks,
                   onSelectTask: (t) => openAddTaskScreen(context, existing: t),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tasks Settings',
+                onPressed: () =>
+                    openScopedSettings(context, SettingsScope.tasks),
+                icon: Icon(
+                  Icons.settings_outlined,
+                  color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                  size: 21,
                 ),
               ),
             ],

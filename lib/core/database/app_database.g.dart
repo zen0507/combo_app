@@ -1342,6 +1342,18 @@ class $FinanceCategoriesTable extends FinanceCategories
     requiredDuringInsert: false,
     defaultValue: const Constant(0xFF1D5D9B),
   );
+  static const VerificationMeta _budgetAmountMeta = const VerificationMeta(
+    'budgetAmount',
+  );
+  @override
+  late final GeneratedColumn<double> budgetAmount = GeneratedColumn<double>(
+    'budget_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
   static const VerificationMeta _isDefaultMeta = const VerificationMeta(
     'isDefault',
   );
@@ -1376,6 +1388,7 @@ class $FinanceCategoriesTable extends FinanceCategories
     type,
     iconName,
     colorValue,
+    budgetAmount,
     isDefault,
     createdAt,
   ];
@@ -1412,6 +1425,15 @@ class $FinanceCategoriesTable extends FinanceCategories
       context.handle(
         _colorValueMeta,
         colorValue.isAcceptableOrUnknown(data['color_value']!, _colorValueMeta),
+      );
+    }
+    if (data.containsKey('budget_amount')) {
+      context.handle(
+        _budgetAmountMeta,
+        budgetAmount.isAcceptableOrUnknown(
+          data['budget_amount']!,
+          _budgetAmountMeta,
+        ),
       );
     }
     if (data.containsKey('is_default')) {
@@ -1457,6 +1479,10 @@ class $FinanceCategoriesTable extends FinanceCategories
         DriftSqlType.int,
         data['${effectivePrefix}color_value'],
       )!,
+      budgetAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}budget_amount'],
+      )!,
       isDefault: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_default'],
@@ -1483,6 +1509,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
   final TransactionType type;
   final String iconName;
   final int colorValue;
+  final double budgetAmount;
   final bool isDefault;
   final DateTime createdAt;
   const FinanceCategory({
@@ -1491,6 +1518,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
     required this.type,
     required this.iconName,
     required this.colorValue,
+    required this.budgetAmount,
     required this.isDefault,
     required this.createdAt,
   });
@@ -1506,6 +1534,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
     }
     map['icon_name'] = Variable<String>(iconName);
     map['color_value'] = Variable<int>(colorValue);
+    map['budget_amount'] = Variable<double>(budgetAmount);
     map['is_default'] = Variable<bool>(isDefault);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -1518,6 +1547,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
       type: Value(type),
       iconName: Value(iconName),
       colorValue: Value(colorValue),
+      budgetAmount: Value(budgetAmount),
       isDefault: Value(isDefault),
       createdAt: Value(createdAt),
     );
@@ -1536,6 +1566,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
       ),
       iconName: serializer.fromJson<String>(json['iconName']),
       colorValue: serializer.fromJson<int>(json['colorValue']),
+      budgetAmount: serializer.fromJson<double>(json['budgetAmount']),
       isDefault: serializer.fromJson<bool>(json['isDefault']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -1551,6 +1582,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
       ),
       'iconName': serializer.toJson<String>(iconName),
       'colorValue': serializer.toJson<int>(colorValue),
+      'budgetAmount': serializer.toJson<double>(budgetAmount),
       'isDefault': serializer.toJson<bool>(isDefault),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -1562,6 +1594,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
     TransactionType? type,
     String? iconName,
     int? colorValue,
+    double? budgetAmount,
     bool? isDefault,
     DateTime? createdAt,
   }) => FinanceCategory(
@@ -1570,6 +1603,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
     type: type ?? this.type,
     iconName: iconName ?? this.iconName,
     colorValue: colorValue ?? this.colorValue,
+    budgetAmount: budgetAmount ?? this.budgetAmount,
     isDefault: isDefault ?? this.isDefault,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -1582,6 +1616,9 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
       colorValue: data.colorValue.present
           ? data.colorValue.value
           : this.colorValue,
+      budgetAmount: data.budgetAmount.present
+          ? data.budgetAmount.value
+          : this.budgetAmount,
       isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -1595,6 +1632,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
           ..write('type: $type, ')
           ..write('iconName: $iconName, ')
           ..write('colorValue: $colorValue, ')
+          ..write('budgetAmount: $budgetAmount, ')
           ..write('isDefault: $isDefault, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -1602,8 +1640,16 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, type, iconName, colorValue, isDefault, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    type,
+    iconName,
+    colorValue,
+    budgetAmount,
+    isDefault,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1613,6 +1659,7 @@ class FinanceCategory extends DataClass implements Insertable<FinanceCategory> {
           other.type == this.type &&
           other.iconName == this.iconName &&
           other.colorValue == this.colorValue &&
+          other.budgetAmount == this.budgetAmount &&
           other.isDefault == this.isDefault &&
           other.createdAt == this.createdAt);
 }
@@ -1623,6 +1670,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
   final Value<TransactionType> type;
   final Value<String> iconName;
   final Value<int> colorValue;
+  final Value<double> budgetAmount;
   final Value<bool> isDefault;
   final Value<DateTime> createdAt;
   const FinanceCategoriesCompanion({
@@ -1631,6 +1679,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
     this.type = const Value.absent(),
     this.iconName = const Value.absent(),
     this.colorValue = const Value.absent(),
+    this.budgetAmount = const Value.absent(),
     this.isDefault = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
@@ -1640,6 +1689,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
     required TransactionType type,
     this.iconName = const Value.absent(),
     this.colorValue = const Value.absent(),
+    this.budgetAmount = const Value.absent(),
     this.isDefault = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name),
@@ -1650,6 +1700,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
     Expression<String>? type,
     Expression<String>? iconName,
     Expression<int>? colorValue,
+    Expression<double>? budgetAmount,
     Expression<bool>? isDefault,
     Expression<DateTime>? createdAt,
   }) {
@@ -1659,6 +1710,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
       if (type != null) 'type': type,
       if (iconName != null) 'icon_name': iconName,
       if (colorValue != null) 'color_value': colorValue,
+      if (budgetAmount != null) 'budget_amount': budgetAmount,
       if (isDefault != null) 'is_default': isDefault,
       if (createdAt != null) 'created_at': createdAt,
     });
@@ -1670,6 +1722,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
     Value<TransactionType>? type,
     Value<String>? iconName,
     Value<int>? colorValue,
+    Value<double>? budgetAmount,
     Value<bool>? isDefault,
     Value<DateTime>? createdAt,
   }) {
@@ -1679,6 +1732,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
       type: type ?? this.type,
       iconName: iconName ?? this.iconName,
       colorValue: colorValue ?? this.colorValue,
+      budgetAmount: budgetAmount ?? this.budgetAmount,
       isDefault: isDefault ?? this.isDefault,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -1704,6 +1758,9 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
     if (colorValue.present) {
       map['color_value'] = Variable<int>(colorValue.value);
     }
+    if (budgetAmount.present) {
+      map['budget_amount'] = Variable<double>(budgetAmount.value);
+    }
     if (isDefault.present) {
       map['is_default'] = Variable<bool>(isDefault.value);
     }
@@ -1721,6 +1778,7 @@ class FinanceCategoriesCompanion extends UpdateCompanion<FinanceCategory> {
           ..write('type: $type, ')
           ..write('iconName: $iconName, ')
           ..write('colorValue: $colorValue, ')
+          ..write('budgetAmount: $budgetAmount, ')
           ..write('isDefault: $isDefault, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -5362,6 +5420,7 @@ typedef $$FinanceCategoriesTableCreateCompanionBuilder =
       required TransactionType type,
       Value<String> iconName,
       Value<int> colorValue,
+      Value<double> budgetAmount,
       Value<bool> isDefault,
       Value<DateTime> createdAt,
     });
@@ -5372,6 +5431,7 @@ typedef $$FinanceCategoriesTableUpdateCompanionBuilder =
       Value<TransactionType> type,
       Value<String> iconName,
       Value<int> colorValue,
+      Value<double> budgetAmount,
       Value<bool> isDefault,
       Value<DateTime> createdAt,
     });
@@ -5449,6 +5509,11 @@ class $$FinanceCategoriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<double> get budgetAmount => $composableBuilder(
+    column: $table.budgetAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get isDefault => $composableBuilder(
     column: $table.isDefault,
     builder: (column) => ColumnFilters(column),
@@ -5519,6 +5584,11 @@ class $$FinanceCategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get budgetAmount => $composableBuilder(
+    column: $table.budgetAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isDefault => $composableBuilder(
     column: $table.isDefault,
     builder: (column) => ColumnOrderings(column),
@@ -5553,6 +5623,11 @@ class $$FinanceCategoriesTableAnnotationComposer
 
   GeneratedColumn<int> get colorValue => $composableBuilder(
     column: $table.colorValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get budgetAmount => $composableBuilder(
+    column: $table.budgetAmount,
     builder: (column) => column,
   );
 
@@ -5627,6 +5702,7 @@ class $$FinanceCategoriesTableTableManager
                 Value<TransactionType> type = const Value.absent(),
                 Value<String> iconName = const Value.absent(),
                 Value<int> colorValue = const Value.absent(),
+                Value<double> budgetAmount = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => FinanceCategoriesCompanion(
@@ -5635,6 +5711,7 @@ class $$FinanceCategoriesTableTableManager
                 type: type,
                 iconName: iconName,
                 colorValue: colorValue,
+                budgetAmount: budgetAmount,
                 isDefault: isDefault,
                 createdAt: createdAt,
               ),
@@ -5645,6 +5722,7 @@ class $$FinanceCategoriesTableTableManager
                 required TransactionType type,
                 Value<String> iconName = const Value.absent(),
                 Value<int> colorValue = const Value.absent(),
+                Value<double> budgetAmount = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => FinanceCategoriesCompanion.insert(
@@ -5653,6 +5731,7 @@ class $$FinanceCategoriesTableTableManager
                 type: type,
                 iconName: iconName,
                 colorValue: colorValue,
+                budgetAmount: budgetAmount,
                 isDefault: isDefault,
                 createdAt: createdAt,
               ),

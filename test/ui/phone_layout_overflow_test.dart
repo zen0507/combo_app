@@ -7,6 +7,7 @@ import 'package:combo_app/core/database/tables/vault_tables.dart';
 import 'package:combo_app/core/services/backup_service.dart';
 import 'package:combo_app/core/services/encryption_service.dart';
 import 'package:combo_app/core/services/security_service.dart';
+import 'package:combo_app/features/finance/presentation/finance_screen.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -132,17 +133,36 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Docs'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Vault Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vault Settings'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
-    // 3. Money (Curved teal header + Total Balance card + Transactions History + Statistics)
+    // 3. Money (Curved teal header + Total Balance + Monthly Budget + Category Budgets + Statistics)
     await tester.tap(find.text('Money'));
     await tester.pumpAndSettle();
-    expect(find.text('Transactions History'), findsOneWidget);
+    expect(find.text('Monthly Budget'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.bar_chart_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Statistics'), findsOneWidget);
     expect(find.text('Top Spending'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_left));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Money Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Money & Budget Settings'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Transactions History'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(FinanceScreen),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    expect(find.text('Transactions History'), findsOneWidget);
 
     // 4. Tasks (Purple Dashboard -> Add Project -> Add Task -> Today's Tasks -> Back)
     await tester.tap(find.text('Tasks'));
@@ -175,6 +195,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Today's Tasks"), findsOneWidget);
     await tester.tap(find.byTooltip('Back to Tasks Overview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tasks Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tasks Settings'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
     // 5. Settings (via Home top bar)

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/task_dao.dart';
 import '../../../core/database/tables/task_tables.dart';
+import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/task_repository.dart';
 
 /// Filter status for legacy/compact tasks list queries.
@@ -123,8 +124,13 @@ class TaskWorkspaceNotifier extends Notifier<TaskWorkspaceState> {
   @override
   TaskWorkspaceState build() {
     final now = DateTime.now();
+    final startInSchedule = ref.watch(
+      appPreferencesProvider.select((p) => p.taskStartInSchedule),
+    );
     return TaskWorkspaceState(
-      activeTab: TaskWorkspaceTab.dashboard,
+      activeTab: startInSchedule
+          ? TaskWorkspaceTab.schedule
+          : TaskWorkspaceTab.dashboard,
       selectedDate: DateTime(now.year, now.month, now.day),
     );
   }

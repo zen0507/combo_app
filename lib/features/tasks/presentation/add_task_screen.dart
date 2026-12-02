@@ -5,6 +5,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/task_tables.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/task_repository.dart';
 import '../viewmodel/task_viewmodel.dart';
 import 'add_project_screen.dart';
@@ -70,7 +71,7 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
     final e = widget.existing;
     _titleController = TextEditingController(text: e?.title ?? '');
     _descController = TextEditingController(text: e?.description ?? '');
-    _priority = e?.priority ?? TaskPriority.medium;
+    _priority = e?.priority ?? ref.read(appPreferencesProvider).taskDefaultPriority;
     _status = e?.status ?? widget.initialStatus;
     _categoryId = e?.categoryId ?? widget.initialCategoryId;
     _startDate = e?.startDate ?? (e == null ? DateTime.now() : null);

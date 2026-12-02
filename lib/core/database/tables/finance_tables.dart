@@ -13,6 +13,7 @@ class FinanceCategories extends Table {
   TextColumn get type => textEnum<TransactionType>()();
   TextColumn get iconName => text().withDefault(const Constant('category'))();
   IntColumn get colorValue => integer().withDefault(const Constant(0xFF1D5D9B))();
+  RealColumn get budgetAmount => real().withDefault(const Constant(0.0))();
   BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }

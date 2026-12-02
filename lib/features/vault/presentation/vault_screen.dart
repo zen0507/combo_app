@@ -35,8 +35,15 @@ class VaultScreen extends ConsumerStatefulWidget {
 
 class _VaultScreenState extends ConsumerState<VaultScreen> {
   final TextEditingController _noteController = TextEditingController();
-  _VaultTabFilter _selectedTab = _VaultTabFilter.all;
+  _VaultTabFilter? _selectedTabOverride;
   ({String name, File file, int size})? _pendingFile;
+
+  _VaultTabFilter _tabFromPref(String raw) => switch (raw) {
+        'images' => _VaultTabFilter.images,
+        'notes' => _VaultTabFilter.notes,
+        'docs' => _VaultTabFilter.docs,
+        _ => _VaultTabFilter.all,
+      };
 
   @override
   void dispose() {
@@ -59,9 +66,10 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
 
     final stats = statsAsync.value ??
         const VaultStats(totalItems: 0, totalBytes: 0, favouriteCount: 0);
+    final activeTab = _selectedTabOverride ?? _tabFromPref(prefs.defaultVaultView);
     final allItems = itemsAsync.value ?? [];
     final visibleItems = allItems.where((item) {
-      return switch (_selectedTab) {
+      return switch (activeTab) {
         _VaultTabFilter.all => true,
         _VaultTabFilter.images => item.itemType == VaultItemType.image,
         _VaultTabFilter.notes => item.itemType == VaultItemType.note,
@@ -193,37 +201,41 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                           children: [
                             _VaultCategoryPill(
                               label: 'All',
-                              selected: _selectedTab == _VaultTabFilter.all,
+                              selected: activeTab == _VaultTabFilter.all,
                               palette: palette,
                               onTap: () => setState(
-                                () => _selectedTab = _VaultTabFilter.all,
+                                () =>
+                                    _selectedTabOverride = _VaultTabFilter.all,
                               ),
                             ),
                             const SizedBox(width: 6),
                             _VaultCategoryPill(
                               label: 'Images',
-                              selected: _selectedTab == _VaultTabFilter.images,
+                              selected: activeTab == _VaultTabFilter.images,
                               palette: palette,
                               onTap: () => setState(
-                                () => _selectedTab = _VaultTabFilter.images,
+                                () => _selectedTabOverride =
+                                    _VaultTabFilter.images,
                               ),
                             ),
                             const SizedBox(width: 6),
                             _VaultCategoryPill(
                               label: 'Notes',
-                              selected: _selectedTab == _VaultTabFilter.notes,
+                              selected: activeTab == _VaultTabFilter.notes,
                               palette: palette,
                               onTap: () => setState(
-                                () => _selectedTab = _VaultTabFilter.notes,
+                                () => _selectedTabOverride =
+                                    _VaultTabFilter.notes,
                               ),
                             ),
                             const SizedBox(width: 6),
                             _VaultCategoryPill(
                               label: 'Docs',
-                              selected: _selectedTab == _VaultTabFilter.docs,
+                              selected: activeTab == _VaultTabFilter.docs,
                               palette: palette,
                               onTap: () => setState(
-                                () => _selectedTab = _VaultTabFilter.docs,
+                                () =>
+                                    _selectedTabOverride = _VaultTabFilter.docs,
                               ),
                             ),
                             if ((foldersAsync.value ?? []).isNotEmpty) ...[

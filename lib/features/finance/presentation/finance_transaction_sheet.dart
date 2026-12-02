@@ -4,10 +4,12 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
+import 'finance_budget_sheet.dart';
 import 'finance_charts.dart';
 
 /// Opens the Add / Edit Expense/Income screen matching Image 1:
@@ -18,6 +20,7 @@ Future<void> showTransactionEditorSheet(
   BuildContext context, {
   FinanceTransaction? existing,
   TransactionType initialType = TransactionType.expense,
+  int? initialCategoryId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -27,6 +30,7 @@ Future<void> showTransactionEditorSheet(
     builder: (_) => _TransactionEditorSheet(
       existing: existing,
       initialType: existing?.type ?? initialType,
+      initialCategoryId: existing?.categoryId ?? initialCategoryId,
     ),
   );
 }
@@ -35,10 +39,12 @@ class _TransactionEditorSheet extends ConsumerStatefulWidget {
   const _TransactionEditorSheet({
     this.existing,
     required this.initialType,
+    this.initialCategoryId,
   });
 
   final FinanceTransaction? existing;
   final TransactionType initialType;
+  final int? initialCategoryId;
 
   @override
   ConsumerState<_TransactionEditorSheet> createState() =>
@@ -61,7 +67,7 @@ class _TransactionEditorSheetState
   void initState() {
     super.initState();
     _type = widget.initialType;
-    _categoryId = widget.existing?.categoryId;
+    _categoryId = widget.initialCategoryId;
     _date = widget.existing?.transactionDate ?? DateTime.now();
     _titleController =
         TextEditingController(text: widget.existing?.title ?? '');
@@ -85,9 +91,18 @@ class _TransactionEditorSheetState
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(appPreferencesProvider);
+    final budgetOverview = ref.watch(financeBudgetOverviewProvider);
     final categories = (ref.watch(financeCategoriesProvider).value ?? [])
         .where((c) => c.type == _type)
         .toList();
+    final budgetByCatId = {
+      for (final b in budgetOverview.categories) b.category.id: b,
+    };
+    final selectedBudgetStatus =
+        _type == TransactionType.expense && _categoryId != null
+            ? budgetByCatId[_categoryId]
+            : null;
+    final enteredAmount = double.tryParse(_amountController.text.trim()) ?? 0.0;
 
     if (_categoryId != null && !categories.any((c) => c.id == _categoryId)) {
       _categoryId = null;
@@ -285,6 +300,7 @@ class _TransactionEditorSheetState
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: _amountController,
+                          onChanged: (_) => setState(() {}),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -347,6 +363,7 @@ class _TransactionEditorSheetState
                           children: [
                             Expanded(
                               child: DropdownButtonFormField<int?>(
+                                isExpanded: true,
                                 initialValue: _categoryId,
                                 decoration: _cleanFieldDecoration(
                                   labelText: 'Category',
@@ -359,7 +376,17 @@ class _TransactionEditorSheetState
                                   for (final cat in categories)
                                     DropdownMenuItem<int?>(
                                       value: cat.id,
-                                      child: Text(cat.name),
+                                      child: Text(
+                                        _type == TransactionType.expense &&
+                                                (budgetByCatId[cat.id]
+                                                        ?.allocated ??
+                                                    0) >
+                                                    0
+                                            ? '${cat.name} (${AppFormatters.currency(budgetByCatId[cat.id]!.remaining, symbol: prefs.currencySymbol)} left)'
+                                            : cat.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
                                 ],
                                 onChanged: (val) =>
@@ -378,6 +405,42 @@ class _TransactionEditorSheetState
                             ),
                           ],
                         ),
+                        if (selectedBudgetStatus != null &&
+                            selectedBudgetStatus.allocated > 0) ...[
+                          const SizedBox(height: 8),
+                          Builder(
+                            builder: (_) {
+                              final afterThis = selectedBudgetStatus.remaining -
+                                  (widget.existing == null ? enteredAmount : 0);
+                              final over = afterThis < 0;
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: over
+                                      ? MoneyDesignColors.expenseRed
+                                          .withValues(alpha: 0.1)
+                                      : MoneyDesignColors.tileBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  over
+                                      ? 'Over ${selectedBudgetStatus.category.name} budget by ${AppFormatters.currency(-afterThis, symbol: prefs.currencySymbol)}'
+                                      : '${selectedBudgetStatus.category.name} budget: ${AppFormatters.currency(afterThis, symbol: prefs.currencySymbol)} left of ${AppFormatters.currency(selectedBudgetStatus.allocated, symbol: prefs.currencySymbol)}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: over
+                                        ? MoneyDesignColors.expenseRed
+                                        : MoneyDesignColors.tealPrimary,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 16),
 
                         const _FieldLabel('DATE'),
@@ -510,21 +573,13 @@ class _TransactionEditorSheetState
   }
 
   Future<void> _createQuickCategory() async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _QuickCategoryDialog(type: _type),
+    final newId = await showAddCategoryBudgetDialog(
+      context,
+      ref,
+      initialType: _type,
     );
-    if (name != null && name.isNotEmpty) {
-      final newId = await ref.read(financeRepositoryProvider).createCategory(
-            name: name,
-            type: _type,
-            colorValue: _type == TransactionType.income
-                ? MoneyDesignColors.incomeGreen.toARGB32()
-                : MoneyDesignColors.expenseRed.toARGB32(),
-          );
-      if (mounted) {
-        setState(() => _categoryId = newId);
-      }
+    if (newId != null && mounted) {
+      setState(() => _categoryId = newId);
     }
   }
 
@@ -613,47 +668,6 @@ class _TypePillButton extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _QuickCategoryDialog extends StatefulWidget {
-  const _QuickCategoryDialog({required this.type});
-
-  final TransactionType type;
-
-  @override
-  State<_QuickCategoryDialog> createState() => _QuickCategoryDialogState();
-}
-
-class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('New ${widget.type.name} category'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: 'Category Name'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child: const Text('Add'),
-        ),
-      ],
     );
   }
 }

@@ -139,4 +139,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  testWidgets('SettingsScreen scopes render only module-specific settings',
+      (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final store = _InMemorySecretStore();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWith(() => _TestDatabaseNotifier(db)),
+          secretStoreProvider.overrideWithValue(store),
+          biometricAuthenticatorProvider
+              .overrideWithValue(_FakeBiometrics(available: true)),
+          localBackupsProvider.overrideWith((ref) async => const []),
+        ],
+        child: const MaterialApp(
+          home: SettingsScreen(scope: SettingsScope.money),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Money & Budget Settings'), findsOneWidget);
+    expect(find.text('Budget Calculation Mode'), findsOneWidget);
+    expect(find.text('Lock Personal Vault'), findsNothing);
+    expect(find.text('Task Reminder Alerts'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 }

@@ -19,6 +19,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/combo_top_bar.dart';
 import '../../finance/data/finance_repository.dart';
+import '../../finance/viewmodel/finance_viewmodel.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../../tasks/data/task_repository.dart';
 import '../../vault/data/vault_repository.dart';
@@ -142,8 +143,13 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
     final recentTx =
         ref.watch(dashboardRecentTransactionsProvider).value ?? [];
     final monthName = DateFormat('MMMM').format(DateTime.now());
-    final budgetProgress =
-        (summary.totalExpense / prefs.monthlyBudget).clamp(0.0, 1.0);
+    final budgetOverview = ref.watch(financeBudgetOverviewProvider);
+    final effectiveBudget = budgetOverview.effectiveTotalBudget > 0
+        ? budgetOverview.effectiveTotalBudget
+        : prefs.monthlyBudget;
+    final budgetProgress = effectiveBudget <= 0
+        ? 0.0
+        : (summary.totalExpense / effectiveBudget).clamp(0.0, 1.0);
 
     return Card(
       child: Padding(
@@ -321,7 +327,7 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          '${AppFormatters.currency(summary.totalExpense, symbol: widget.currencySymbol)} / ${AppFormatters.currency(prefs.monthlyBudget, symbol: widget.currencySymbol)}',
+                          '${AppFormatters.currency(summary.totalExpense, symbol: widget.currencySymbol)} / ${AppFormatters.currency(effectiveBudget, symbol: widget.currencySymbol)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,

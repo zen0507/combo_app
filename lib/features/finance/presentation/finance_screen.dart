@@ -10,6 +10,7 @@ import '../../../core/widgets/app_widgets.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
+import 'finance_budget_sheet.dart';
 import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
@@ -35,6 +36,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final filter = ref.watch(financeFilterProvider);
     final transactionsAsync = ref.watch(financeTransactionsProvider);
     final periodSummaryAsync = ref.watch(financePeriodSummaryProvider);
+    final budgetOverview = ref.watch(financeBudgetOverviewProvider);
 
     final summary = periodSummaryAsync.value ??
         const FinanceSummary(
@@ -147,9 +149,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                               ),
                               const SizedBox(width: 8),
                               _HeaderGlassButton(
-                                tooltip: 'Settings & Backup',
-                                icon: Icons.shield_outlined,
-                                onTap: () => context.push('/settings'),
+                                tooltip: 'Money Settings',
+                                icon: Icons.settings_outlined,
+                                onTap: () =>
+                                    context.push('/settings?scope=money'),
                               ),
                             ],
                           ),
@@ -176,12 +179,50 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         case 'range':
                           _pickCustomDateRange();
                         case 'budget':
-                          _showBudgetDialog(prefs.monthlyBudget);
+                          showBudgetPlannerSheet(context);
                       }
                     },
                   ),
                 ),
               ],
+            ),
+          ),
+
+          // Monthly Budget Summary + Category Budgets Strip
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MoneyBudgetSummaryBanner(
+                    overview: budgetOverview,
+                    currencySymbol: prefs.currencySymbol,
+                    onManageBudgets: () => showBudgetPlannerSheet(context),
+                    onToggleMode: () => ref
+                        .read(settingsRepositoryProvider)
+                        .setBudgetMode(
+                          budgetOverview.mode == BudgetMode.categoryDivided
+                              ? 'single'
+                              : 'category',
+                        ),
+                  ),
+                  const SizedBox(height: 16),
+                  MoneyCategoryBudgetsSection(
+                    overview: budgetOverview,
+                    currencySymbol: prefs.currencySymbol,
+                    onAddCategoryBudget: () =>
+                        showAddCategoryBudgetDialog(context, ref),
+                    onTapCategory: (item) => showCategoryBudgetActionDialog(
+                      context,
+                      ref,
+                      item,
+                      prefs.currencySymbol,
+                    ),
+                    onOpenPlanner: () => showBudgetPlannerSheet(context),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -318,16 +359,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       context: context,
       builder: (_) => const _ManageCategoriesDialog(),
     );
-  }
-
-  Future<void> _showBudgetDialog(double current) async {
-    final newBudget = await showDialog<double>(
-      context: context,
-      builder: (_) => _BudgetEditDialog(initialBudget: current),
-    );
-    if (newBudget != null && newBudget > 0) {
-      await ref.read(settingsRepositoryProvider).setMonthlyBudget(newBudget);
-    }
   }
 }
 
@@ -662,57 +693,6 @@ class _MoneyTransactionTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _BudgetEditDialog extends StatefulWidget {
-  const _BudgetEditDialog({required this.initialBudget});
-
-  final double initialBudget;
-
-  @override
-  State<_BudgetEditDialog> createState() => _BudgetEditDialogState();
-}
-
-class _BudgetEditDialogState extends State<_BudgetEditDialog> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(
-      text: widget.initialBudget.toStringAsFixed(0),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Monthly Budget Limit'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(labelText: 'Monthly Limit'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () =>
-              Navigator.pop(context, double.tryParse(_controller.text.trim())),
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }

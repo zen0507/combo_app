@@ -64,7 +64,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/settings',
         name: 'settings',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const SettingsScreen(),
+        builder: (context, state) {
+          final rawScope = state.uri.queryParameters['scope'] ?? 'all';
+          final scope = SettingsScope.values.firstWhere(
+            (s) => s.name == rawScope,
+            orElse: () => SettingsScope.all,
+          );
+          return SettingsScreen(scope: scope);
+        },
       ),
     ],
   );

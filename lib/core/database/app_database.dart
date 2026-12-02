@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -66,6 +66,9 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             "UPDATE tasks SET status = 'completed' WHERE is_completed = 1",
           );
+        }
+        if (from < 3) {
+          await m.addColumn(financeCategories, financeCategories.budgetAmount);
         }
       },
     );
@@ -129,6 +132,7 @@ class AppDatabase extends _$AppDatabase {
           type: TransactionType.expense,
           iconName: const Value('restaurant'),
           colorValue: const Value(0xFFE53935),
+          budgetAmount: const Value(8000.0),
           isDefault: const Value(true),
         ),
         FinanceCategoriesCompanion.insert(
@@ -136,6 +140,7 @@ class AppDatabase extends _$AppDatabase {
           type: TransactionType.expense,
           iconName: const Value('directions_car'),
           colorValue: const Value(0xFFFB8C00),
+          budgetAmount: const Value(3000.0),
           isDefault: const Value(true),
         ),
         FinanceCategoriesCompanion.insert(
@@ -143,6 +148,7 @@ class AppDatabase extends _$AppDatabase {
           type: TransactionType.expense,
           iconName: const Value('home'),
           colorValue: const Value(0xFF5E35B1),
+          budgetAmount: const Value(15000.0),
           isDefault: const Value(true),
         ),
         FinanceCategoriesCompanion.insert(
@@ -150,6 +156,7 @@ class AppDatabase extends _$AppDatabase {
           type: TransactionType.expense,
           iconName: const Value('shopping_bag'),
           colorValue: const Value(0xFFD81B60),
+          budgetAmount: const Value(5000.0),
           isDefault: const Value(true),
         ),
         FinanceCategoriesCompanion.insert(
@@ -157,6 +164,7 @@ class AppDatabase extends _$AppDatabase {
           type: TransactionType.expense,
           iconName: const Value('medical_services'),
           colorValue: const Value(0xFF039BE5),
+          budgetAmount: const Value(4000.0),
           isDefault: const Value(true),
         ),
       ];

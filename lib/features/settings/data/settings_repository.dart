@@ -43,4 +43,31 @@ class SettingsRepository {
         AppConstants.prefEncryptVaultFiles,
         enabled.toString(),
       );
+
+  Future<void> setDefaultVaultView(String view) => _settingsDao.setSetting(
+        AppConstants.prefDefaultVaultView,
+        view,
+      );
+
+  Future<void> setBudgetMode(String mode) => _settingsDao.setSetting(
+        AppConstants.prefBudgetMode,
+        mode,
+      );
+
+  Future<void> setFinanceDefaultPeriod(String period) => _settingsDao.setSetting(
+        AppConstants.prefFinanceDefaultPeriod,
+        period,
+      );
+
+  Future<void> setTaskDefaultPriority(String priority) =>
+      _settingsDao.setSetting(
+        AppConstants.prefTaskDefaultPriority,
+        priority,
+      );
+
+  Future<void> setTaskStartInSchedule(bool startInSchedule) =>
+      _settingsDao.setSetting(
+        AppConstants.prefTaskStartInSchedule,
+        startInSchedule.toString(),
+      );
 }

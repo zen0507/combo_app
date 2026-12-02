@@ -66,7 +66,8 @@ void main() {
     expect(expenseBreakdown.first.percentage, closeTo(100.0, 0.01));
   });
 
-  testWidgets('FinanceScreen adds and displays an expense transaction',
+  testWidgets(
+      'FinanceScreen computes category-based total budget, allows adding budget categories & transactions',
       (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
 
@@ -83,7 +84,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Money'), findsOneWidget);
+    expect(find.text('Monthly Budget'), findsOneWidget);
+    expect(find.text('By Category'), findsOneWidget);
+    expect(find.text('Category Budgets'), findsOneWidget);
+    // Default 5 expense categories sum to 35,000
+    expect(find.textContaining('35,000'), findsWidgets);
 
+    // Add a custom budget category with a 5,000 limit
+    await tester.tap(find.text('Add Budget'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Category Name'),
+      'Entertainment',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Monthly Budget (optional)'),
+      '5000',
+    );
+    await tester.tap(find.text('Add').last);
+    await tester.pumpAndSettle();
+
+    // Calculated total budget automatically rises to 40,000
+    expect(find.textContaining('40,000'), findsWidgets);
+
+    // Toggle to Single Budget mode & verify pill updates
+    await tester.tap(find.text('By Category'));
+    await tester.pumpAndSettle();
+    expect(find.text('Single Budget'), findsOneWidget);
+
+    // Switch back to By Category
+    await tester.tap(find.text('Single Budget'));
+    await tester.pumpAndSettle();
+    expect(find.text('By Category'), findsOneWidget);
+
+    // Add an expense transaction
     await tester.tap(find.byKey(const Key('money_add_button')));
     await tester.pumpAndSettle();
 

@@ -26,6 +26,10 @@ class AppConstants {
   static const String prefNotificationsEnabled = 'notifications_enabled';
   static const String prefEncryptVaultFiles = 'encrypt_vault_files';
   static const String prefDefaultVaultView = 'default_vault_view';
+  static const String prefBudgetMode = 'finance_budget_mode';
+  static const String prefFinanceDefaultPeriod = 'finance_default_period';
+  static const String prefTaskDefaultPriority = 'task_default_priority';
+  static const String prefTaskStartInSchedule = 'task_start_in_schedule';
 
   static const String defaultCurrencySymbol = '₹';
   static const double defaultMonthlyBudget = 35000.0;

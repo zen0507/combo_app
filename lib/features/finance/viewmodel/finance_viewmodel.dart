@@ -3,7 +3,61 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
+
+/// Budget status for a single expense category.
+class CategoryBudgetStatus {
+  const CategoryBudgetStatus({
+    required this.category,
+    required this.allocated,
+    required this.spent,
+  });
+
+  final FinanceCategory category;
+  final double allocated;
+  final double spent;
+
+  double get remaining => allocated - spent;
+
+  double get progress {
+    if (allocated <= 0) return spent > 0 ? 1.0 : 0.0;
+    return (spent / allocated).clamp(0.0, 1.0);
+  }
+
+  bool get isOverBudget => allocated > 0 && spent > allocated;
+}
+
+/// Complete budget calculation across category budgets or single overall limit.
+class FinanceBudgetOverview {
+  const FinanceBudgetOverview({
+    required this.mode,
+    required this.categories,
+    required this.totalCategoryAllocated,
+    required this.singleOverallLimit,
+    required this.totalSpent,
+  });
+
+  final BudgetMode mode;
+  final List<CategoryBudgetStatus> categories;
+  final double totalCategoryAllocated;
+  final double singleOverallLimit;
+  final double totalSpent;
+
+  double get effectiveTotalBudget => mode == BudgetMode.categoryDivided
+      ? totalCategoryAllocated
+      : singleOverallLimit;
+
+  double get remaining => effectiveTotalBudget - totalSpent;
+
+  double get progress {
+    if (effectiveTotalBudget <= 0) return 0.0;
+    return (totalSpent / effectiveTotalBudget).clamp(0.0, 1.0);
+  }
+
+  bool get isOverBudget =>
+      effectiveTotalBudget > 0 && totalSpent > effectiveTotalBudget;
+}
 
 /// Filter state for Finance Management.
 class FinanceFilterState {
@@ -55,7 +109,10 @@ class FinanceFilterState {
 
 class FinanceFilterNotifier extends Notifier<FinanceFilterState> {
   @override
-  FinanceFilterState build() => const FinanceFilterState();
+  FinanceFilterState build() {
+    final defaultPeriod = ref.watch(appPreferencesProvider).financeDefaultPeriod;
+    return FinanceFilterState(period: defaultPeriod);
+  }
 
   void setPeriod(FinancePeriod period) => state = state.copyWith(period: period);
 
@@ -113,4 +170,46 @@ final financePeriodSummaryProvider = StreamProvider<FinanceSummary>((ref) {
 
 final financeAllTimeSummaryProvider = StreamProvider<FinanceSummary>((ref) {
   return ref.watch(financeRepositoryProvider).watchSummary();
+});
+
+final financeBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
+  final prefs = ref.watch(appPreferencesProvider);
+  final categories = ref.watch(financeCategoriesProvider).value ?? [];
+  final transactions = ref.watch(financeTransactionsProvider).value ?? [];
+
+  final expenseCategories =
+      categories.where((c) => c.type == TransactionType.expense).toList();
+
+  final spentByCatId = <int, double>{};
+  var totalSpent = 0.0;
+  for (final row in transactions) {
+    if (row.transaction.type == TransactionType.expense) {
+      totalSpent += row.transaction.amount;
+      final cid = row.transaction.categoryId;
+      if (cid != null) {
+        spentByCatId[cid] = (spentByCatId[cid] ?? 0.0) + row.transaction.amount;
+      }
+    }
+  }
+
+  var totalAllocated = 0.0;
+  final statuses = <CategoryBudgetStatus>[];
+  for (final cat in expenseCategories) {
+    totalAllocated += cat.budgetAmount;
+    statuses.add(
+      CategoryBudgetStatus(
+        category: cat,
+        allocated: cat.budgetAmount,
+        spent: spentByCatId[cat.id] ?? 0.0,
+      ),
+    );
+  }
+
+  return FinanceBudgetOverview(
+    mode: prefs.budgetMode,
+    categories: statuses,
+    totalCategoryAllocated: totalAllocated,
+    singleOverallLimit: prefs.monthlyBudget,
+    totalSpent: totalSpent,
+  );
 });

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/daos/task_dao.dart';
 import '../../../core/database/tables/task_tables.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../data/task_repository.dart';
 import '../viewmodel/task_viewmodel.dart';
 import 'add_project_screen.dart';
@@ -143,6 +144,16 @@ class TasksDashboardView extends ConsumerWidget {
                   context,
                   existing: task,
                 ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Tasks Settings',
+              onPressed: () =>
+                  openScopedSettings(context, SettingsScope.tasks),
+              icon: Icon(
+                Icons.settings_outlined,
+                color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                size: 21,
               ),
             ),
           ],

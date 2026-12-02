@@ -164,10 +164,18 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
               ),
               const SizedBox(width: 6),
               _CircleBarButton(
-                tooltip: 'Security, Settings & Backup',
+                tooltip: isBrandHeader
+                    ? 'Security, Settings & Backup'
+                    : '$title Settings',
                 icon: Icons.shield_outlined,
                 surfaceLow: colorScheme.surfaceContainerLow,
-                onTap: () => context.push('/settings'),
+                onTap: () => context.push(
+                  isBrandHeader
+                      ? '/settings?scope=home'
+                      : title == 'Vault'
+                          ? '/settings?scope=vault'
+                          : '/settings?scope=all',
+                ),
               ),
             ],
           ),
