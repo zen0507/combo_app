@@ -14,9 +14,8 @@ import 'finance_transaction_sheet.dart';
 
 /// Dedicated Category Budget Details screen:
 /// - Shows selected category's allocated budget, total spent, remaining budget, and progress
-///   for the active [budgetPeriodProvider] (Monthly / Weekly / Yearly)
-/// - Lists ONLY transactions belonging to that category within the selected period
-/// - Supports opening/editing/deleting transactions and editing/deleting the budget
+/// - Lists ONLY transactions belonging to that category
+/// - Supports opening/editing/deleting transactions and updating the category's budget
 class CategoryBudgetDetailsScreen extends ConsumerWidget {
   const CategoryBudgetDetailsScreen({
     super.key,
@@ -29,8 +28,6 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(appPreferencesProvider);
     final currencySymbol = prefs.currencySymbol;
-    final period = ref.watch(budgetPeriodProvider);
-    final range = period.range;
     final budgetOverview = ref.watch(financeBudgetOverviewProvider);
     final allRows = ref.watch(financeAllTransactionsProvider).value ?? [];
 
@@ -46,12 +43,9 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
       );
     }
 
-    final categoryRows = allRows.where((row) {
-      final tx = row.transaction;
-      if (tx.categoryId != categoryId) return false;
-      return !tx.transactionDate.isBefore(range.start) &&
-          !tx.transactionDate.isAfter(range.end);
-    }).toList();
+    final categoryRows = allRows
+        .where((row) => row.transaction.categoryId == categoryId)
+        .toList();
 
     final hasBudget = status.allocated > 0;
     final isOver = status.isOverBudget;
@@ -78,30 +72,12 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                 showEditCategoryBudgetDialog(context, ref, status.category),
             child: Text(hasBudget ? 'Edit Budget' : 'Set Budget'),
           ),
-          IconButton(
-            tooltip: 'Delete / Clear Budget',
-            onPressed: () async {
-              final deletedCategory = await handleDeleteCategoryBudget(
-                context,
-                ref,
-                status.category,
-              );
-              if (deletedCategory && context.mounted) {
-                Navigator.pop(context);
-              }
-            },
-            icon: const Icon(
-              Icons.delete_outline,
-              color: MoneyDesignColors.expenseRed,
-              size: 20,
-            ),
-          ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          // Budget Summary Card for this Category & Selected Period
+          // Budget Summary Card for this Category
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -117,7 +93,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${period.formattedLabel} · ${hasBudget ? 'Allocated Budget' : 'No Budget Limit Set'}',
+                  hasBudget ? 'Allocated Monthly Budget' : 'No Budget Limit Set',
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -160,7 +136,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Total Spent',
+                            'Total Spent (This Month)',
                             style: TextStyle(
                               fontSize: 12,
                               color: MoneyDesignColors.mutedText,
@@ -253,7 +229,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                 border: Border.all(color: MoneyDesignColors.borderGrey),
               ),
               child: const Text(
-                'No transactions recorded for this category in this period.',
+                'No transactions recorded for this category yet.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: MoneyDesignColors.mutedText),
               ),
