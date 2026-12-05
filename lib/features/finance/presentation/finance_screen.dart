@@ -13,14 +13,14 @@ import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
 import 'all_transactions_screen.dart';
 import 'budgets_screen.dart';
+import 'finance_calendar_view.dart';
 import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
-/// Minimalistic Main Finance Screen focused on transactions and quick actions:
-/// - Compact Financial Overview (Total Balance, Income, Expenses)
-/// - Direct Quick Actions (Add Expense, Add Income)
-/// - Recent Transactions History with Category, Date, Amount & "See All"
-/// - Clean Menu icon for All Transactions, Budgets, Financial Reports & Finance Settings
+/// Minimalistic Main Finance Screen with two clean tabs:
+/// - OVERVIEW: Compact Balance/Income/Expenses + Quick Add Expense / Add Income + Recent Transactions
+/// - CALENDAR: Interactive Monthly Financial Calendar with daily income/expense amounts
+/// - Menu: All Transactions, Budgets, Financial Reports, Finance Settings
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
@@ -28,8 +28,22 @@ class FinanceScreen extends ConsumerStatefulWidget {
   ConsumerState<FinanceScreen> createState() => _FinanceScreenState();
 }
 
-class _FinanceScreenState extends ConsumerState<FinanceScreen> {
+class _FinanceScreenState extends ConsumerState<FinanceScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   bool _showReports = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,160 +187,195 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             ],
           ),
         ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-        children: [
-          // A. Minimal Compact Financial Overview Card
-          _CompactOverviewCard(
-            summary: summary,
-            period: filter.period,
-            currencySymbol: prefs.currencySymbol,
-            onCyclePeriod: _cyclePeriod,
-          ),
-          const SizedBox(height: 12),
-
-          // B. Direct Quick Actions: Add Expense & Add Income
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  key: const Key('money_add_expense_btn'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: MoneyDesignColors.tealPrimary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onPressed: () => showTransactionEditorSheet(
-                    context,
-                    initialType: TransactionType.expense,
-                  ),
-                  icon: const Icon(Icons.remove_circle_outline, size: 18),
-                  label: const Text(
-                    'Add Expense',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('money_add_income_btn'),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: MoneyDesignColors.tealPrimary,
-                    side: const BorderSide(
-                      color: MoneyDesignColors.tealPrimary,
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onPressed: () => showTransactionEditorSheet(
-                    context,
-                    initialType: TransactionType.income,
-                  ),
-                  icon: const Icon(Icons.add_circle_outline, size: 18),
-                  label: const Text(
-                    'Add Income',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
-          // C. Recent Transactions Section
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Recent Transactions',
-                  style: TextStyle(
-                    fontSize: 16,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(44),
+          child: Container(
+            color: Colors.white,
+            child: Column(
+              children: [
+                TabBar(
+                  controller: _tabController,
+                  indicatorColor: MoneyDesignColors.tealPrimary,
+                  indicatorWeight: 2.5,
+                  labelColor: MoneyDesignColors.tealPrimary,
+                  unselectedLabelColor: MoneyDesignColors.mutedText,
+                  labelStyle: const TextStyle(
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: MoneyDesignColors.textPrimary,
+                    letterSpacing: 0.4,
                   ),
-                ),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: MoneyDesignColors.tealPrimary,
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: _openAllTransactions,
-                child: const Text(
-                  'See All',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          if (transactionsAsync.isLoading)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (recentTransactions.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: MoneyDesignColors.borderGrey),
-              ),
-              child: EmptyStateView(
-                icon: Icons.receipt_long_outlined,
-                title: 'No Transactions Yet',
-                message:
-                    'Use Add Expense or Add Income above to record your first entry.',
-                actionLabel: 'Add Expense',
-                onAction: () => showTransactionEditorSheet(
-                  context,
-                  initialType: TransactionType.expense,
-                ),
-              ),
-            )
-          else
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: MoneyDesignColors.borderGrey),
-              ),
-              child: Column(
-                children: [
-                  for (var i = 0; i < recentTransactions.length; i++) ...[
-                    _MinimalTransactionRow(
-                      row: recentTransactions[i],
-                      currencySymbol: prefs.currencySymbol,
-                      onTap: () => showTransactionDetailsSheet(
-                        context,
-                        row: recentTransactions[i],
-                        currencySymbol: prefs.currencySymbol,
-                        onDelete: () =>
-                            _confirmDelete(recentTransactions[i].transaction),
-                      ),
-                      onLongPress: () =>
-                          _confirmDelete(recentTransactions[i].transaction),
-                    ),
-                    if (i < recentTransactions.length - 1)
-                      const Divider(
-                        height: 1,
-                        color: MoneyDesignColors.borderGrey,
-                      ),
+                  tabs: const [
+                    Tab(height: 42, text: 'OVERVIEW'),
+                    Tab(height: 42, text: 'CALENDAR'),
                   ],
+                ),
+                const Divider(height: 1, color: MoneyDesignColors.borderGrey),
+              ],
+            ),
+          ),
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          // Tab 1: Minimal Overview + Quick Actions + Recent Transactions
+          ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            children: [
+              _CompactOverviewCard(
+                summary: summary,
+                period: filter.period,
+                currencySymbol: prefs.currencySymbol,
+                onCyclePeriod: _cyclePeriod,
+              ),
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('money_add_expense_btn'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: MoneyDesignColors.tealPrimary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: () => showTransactionEditorSheet(
+                        context,
+                        initialType: TransactionType.expense,
+                      ),
+                      icon: const Icon(Icons.remove_circle_outline, size: 18),
+                      label: const Text(
+                        'Add Expense',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('money_add_income_btn'),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: MoneyDesignColors.tealPrimary,
+                        side: const BorderSide(
+                          color: MoneyDesignColors.tealPrimary,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: () => showTransactionEditorSheet(
+                        context,
+                        initialType: TransactionType.income,
+                      ),
+                      icon: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text(
+                        'Add Income',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-            ),
+              const SizedBox(height: 20),
+
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Recent Transactions',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: MoneyDesignColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: MoneyDesignColors.tealPrimary,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: _openAllTransactions,
+                    child: const Text(
+                      'See All',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              if (transactionsAsync.isLoading)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (recentTransactions.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: MoneyDesignColors.borderGrey),
+                  ),
+                  child: EmptyStateView(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'No Transactions Yet',
+                    message:
+                        'Use Add Expense or Add Income above to record your first entry.',
+                    actionLabel: 'Add Expense',
+                    onAction: () => showTransactionEditorSheet(
+                      context,
+                      initialType: TransactionType.expense,
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: MoneyDesignColors.borderGrey),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < recentTransactions.length; i++) ...[
+                        _MinimalTransactionRow(
+                          row: recentTransactions[i],
+                          currencySymbol: prefs.currencySymbol,
+                          onTap: () => showTransactionDetailsSheet(
+                            context,
+                            row: recentTransactions[i],
+                            currencySymbol: prefs.currencySymbol,
+                            onDelete: () => _confirmDelete(
+                              recentTransactions[i].transaction,
+                            ),
+                          ),
+                          onLongPress: () => _confirmDelete(
+                            recentTransactions[i].transaction,
+                          ),
+                        ),
+                        if (i < recentTransactions.length - 1)
+                          const Divider(
+                            height: 1,
+                            color: MoneyDesignColors.borderGrey,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+
+          // Tab 2: Integrated Financial Calendar
+          const FinanceCalendarView(),
         ],
       ),
     );

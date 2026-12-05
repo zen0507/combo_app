@@ -18,6 +18,7 @@ Future<void> showTransactionEditorSheet(
   FinanceTransaction? existing,
   TransactionType initialType = TransactionType.expense,
   int? initialCategoryId,
+  DateTime? initialDate,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -31,6 +32,7 @@ Future<void> showTransactionEditorSheet(
       existing: existing,
       initialType: existing?.type ?? initialType,
       initialCategoryId: existing?.categoryId ?? initialCategoryId,
+      initialDate: initialDate,
     ),
   );
 }
@@ -202,11 +204,13 @@ class _TransactionEditorSheet extends ConsumerStatefulWidget {
     this.existing,
     required this.initialType,
     this.initialCategoryId,
+    this.initialDate,
   });
 
   final FinanceTransaction? existing;
   final TransactionType initialType;
   final int? initialCategoryId;
+  final DateTime? initialDate;
 
   @override
   ConsumerState<_TransactionEditorSheet> createState() =>
@@ -230,7 +234,8 @@ class _TransactionEditorSheetState
     super.initState();
     _type = widget.initialType;
     _categoryId = widget.initialCategoryId;
-    _date = widget.existing?.transactionDate ?? DateTime.now();
+    _date =
+        widget.existing?.transactionDate ?? widget.initialDate ?? DateTime.now();
     _titleController =
         TextEditingController(text: widget.existing?.title ?? '');
     _amountController = TextEditingController(
@@ -417,30 +422,41 @@ class _TransactionEditorSheetState
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<int?>(
-                      isExpanded: true,
-                      initialValue: _categoryId,
-                      decoration: _minimalDecoration(labelText: 'Category'),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('Uncategorized'),
-                        ),
-                        for (final cat in categories)
-                          DropdownMenuItem<int?>(
-                            value: cat.id,
-                            child: Text(
-                              _type == TransactionType.expense &&
-                                      (budgetByCatId[cat.id]?.allocated ?? 0) >
-                                          0
-                                  ? '${cat.name} (${AppFormatters.currency(budgetByCatId[cat.id]!.remaining, symbol: prefs.currencySymbol)} left)'
-                                  : cat.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                    child: InkWell(
+                      key: const Key('tx_category_picker'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _openCategoryPicker(
+                        categories,
+                        budgetByCatId,
+                        prefs.currencySymbol,
+                      ),
+                      child: InputDecorator(
+                        decoration: _minimalDecoration(labelText: 'Category'),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _categoryDisplayText(
+                                  categories,
+                                  budgetByCatId,
+                                  prefs.currencySymbol,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: MoneyDesignColors.textPrimary,
+                                ),
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: (val) => setState(() => _categoryId = val),
+                            const Icon(
+                              Icons.keyboard_arrow_down,
+                              size: 18,
+                              color: MoneyDesignColors.mutedText,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -622,10 +638,77 @@ class _TransactionEditorSheetState
     }
   }
 
+  String _categoryDisplayText(
+    List<FinanceCategory> categories,
+    Map<int, CategoryBudgetStatus> budgetByCatId,
+    String symbol,
+  ) {
+    if (_categoryId == null) return 'Uncategorized';
+    final cat = categories.where((c) => c.id == _categoryId).firstOrNull;
+    if (cat == null) return 'Uncategorized';
+    final budget = budgetByCatId[cat.id];
+    if (_type == TransactionType.expense &&
+        budget != null &&
+        budget.allocated > 0) {
+      return '${cat.name} (${AppFormatters.currency(budget.remaining, symbol: symbol)} left)';
+    }
+    return cat.name;
+  }
+
+  Future<void> _openCategoryPicker(
+    List<FinanceCategory> categories,
+    Map<int, CategoryBudgetStatus> budgetByCatId,
+    String symbol,
+  ) async {
+    final allTx = ref.read(financeAllTransactionsProvider).value ?? [];
+    final recentIds = <int>[];
+    for (final row in allTx) {
+      final cid = row.transaction.categoryId;
+      if (row.transaction.type == _type &&
+          cid != null &&
+          !recentIds.contains(cid) &&
+          categories.any((c) => c.id == cid)) {
+        recentIds.add(cid);
+        if (recentIds.length >= 4) break;
+      }
+    }
+
+    final selected = await showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _CategorySearchPickerSheet(
+        categories: categories,
+        recentCategoryIds: recentIds,
+        selectedCategoryId: _categoryId,
+        type: _type,
+        budgetByCatId: budgetByCatId,
+        currencySymbol: symbol,
+      ),
+    );
+    if (selected == null) return;
+    if (selected == -2) {
+      await _createQuickCategory();
+      return;
+    }
+    setState(() => _categoryId = selected == -1 ? null : selected);
+  }
+
   Future<void> _createQuickCategory() async {
+    final existingNames = (ref.read(financeCategoriesProvider).value ?? [])
+        .where((c) => c.type == _type)
+        .map((c) => c.name.trim().toLowerCase())
+        .toSet();
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _QuickCategoryDialog(type: _type),
+      builder: (_) => _QuickCategoryDialog(
+        type: _type,
+        existingLowerNames: existingNames,
+      ),
     );
     if (name == null || name.isEmpty) return;
     // Creates the category cleanly with 0.0 budget (no arbitrary budget forced).
@@ -711,10 +794,186 @@ class _TypeSwitchTab extends StatelessWidget {
   }
 }
 
+class _CategorySearchPickerSheet extends StatefulWidget {
+  const _CategorySearchPickerSheet({
+    required this.categories,
+    required this.recentCategoryIds,
+    required this.selectedCategoryId,
+    required this.type,
+    required this.budgetByCatId,
+    required this.currencySymbol,
+  });
+
+  final List<FinanceCategory> categories;
+  final List<int> recentCategoryIds;
+  final int? selectedCategoryId;
+  final TransactionType type;
+  final Map<int, CategoryBudgetStatus> budgetByCatId;
+  final String currencySymbol;
+
+  @override
+  State<_CategorySearchPickerSheet> createState() =>
+      _CategorySearchPickerSheetState();
+}
+
+class _CategorySearchPickerSheetState
+    extends State<_CategorySearchPickerSheet> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _searchController.text.trim().toLowerCase();
+    final filtered = widget.categories
+        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
+        .toList();
+    final recentCats = widget.recentCategoryIds
+        .map((id) => widget.categories.where((c) => c.id == id).firstOrNull)
+        .whereType<FinanceCategory>()
+        .toList();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        14,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.type == TransactionType.expense
+                      ? 'Select Expense Category'
+                      : 'Select Income Category',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: MoneyDesignColors.textPrimary,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: MoneyDesignColors.tealPrimary,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => Navigator.pop(context, -2),
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('New'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search categories...',
+              prefixIcon: const Icon(Icons.search, size: 18),
+              isDense: true,
+              filled: true,
+              fillColor: MoneyDesignColors.offWhite,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(
+                  color: MoneyDesignColors.borderGrey,
+                ),
+              ),
+            ),
+          ),
+          if (q.isEmpty && recentCats.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Recently Used',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: MoneyDesignColors.mutedText,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final cat in recentCats)
+                  ActionChip(
+                    label: Text(cat.name),
+                    backgroundColor: MoneyDesignColors.offWhite,
+                    onPressed: () => Navigator.pop(context, cat.id),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 300),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                ListTile(
+                  dense: true,
+                  title: const Text('Uncategorized'),
+                  trailing: widget.selectedCategoryId == null
+                      ? const Icon(
+                          Icons.check,
+                          size: 18,
+                          color: MoneyDesignColors.tealPrimary,
+                        )
+                      : null,
+                  onTap: () => Navigator.pop(context, -1),
+                ),
+                const Divider(height: 1),
+                for (final cat in filtered)
+                  ListTile(
+                    dense: true,
+                    title: Text(cat.name),
+                    subtitle: widget.type == TransactionType.expense &&
+                            (widget.budgetByCatId[cat.id]?.allocated ?? 0) > 0
+                        ? Text(
+                            '${AppFormatters.currency(widget.budgetByCatId[cat.id]!.remaining, symbol: widget.currencySymbol)} left',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: MoneyDesignColors.tealPrimary,
+                            ),
+                          )
+                        : null,
+                    trailing: widget.selectedCategoryId == cat.id
+                        ? const Icon(
+                            Icons.check,
+                            size: 18,
+                            color: MoneyDesignColors.tealPrimary,
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(context, cat.id),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _QuickCategoryDialog extends StatefulWidget {
-  const _QuickCategoryDialog({required this.type});
+  const _QuickCategoryDialog({
+    required this.type,
+    required this.existingLowerNames,
+  });
 
   final TransactionType type;
+  final Set<String> existingLowerNames;
 
   @override
   State<_QuickCategoryDialog> createState() => _QuickCategoryDialogState();
@@ -722,6 +981,7 @@ class _QuickCategoryDialog extends StatefulWidget {
 
 class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
   final _controller = TextEditingController();
+  String? _error;
 
   @override
   void dispose() {
@@ -741,7 +1001,10 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
         controller: _controller,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Category Name'),
+        decoration: InputDecoration(
+          labelText: 'Category Name',
+          errorText: _error,
+        ),
       ),
       actions: [
         TextButton(
@@ -752,7 +1015,18 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
           style: FilledButton.styleFrom(
             backgroundColor: MoneyDesignColors.tealPrimary,
           ),
-          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          onPressed: () {
+            final name = _controller.text.trim();
+            if (name.isEmpty) {
+              setState(() => _error = 'Enter a category name');
+              return;
+            }
+            if (widget.existingLowerNames.contains(name.toLowerCase())) {
+              setState(() => _error = 'Category already exists');
+              return;
+            }
+            Navigator.pop(context, name);
+          },
           child: const Text('Add'),
         ),
       ],

@@ -14,9 +14,10 @@ import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
 /// Dedicated All Transactions screen:
-/// - Complete transaction history grouped by date
-/// - Search by title, sort newest/oldest, filter by All/Income/Expenses, category, and date range
-/// - Tap a transaction for details, edit, or delete
+/// - Displays complete transaction history grouped by date
+/// - Search by title, sort newest/oldest, filter by All/Income/Expenses & Date Range
+/// - Clean searchable Category selector showing ONLY categories used in transactions,
+///   created manually, or explicitly budgeted (deduplicated)
 class AllTransactionsScreen extends ConsumerStatefulWidget {
   const AllTransactionsScreen({super.key});
 
@@ -42,7 +43,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   Widget build(BuildContext context) {
     final prefs = ref.watch(appPreferencesProvider);
     final allRows = ref.watch(financeAllTransactionsProvider).value ?? [];
-    final categories = ref.watch(financeCategoriesProvider).value ?? [];
+    final activeCategories = ref.watch(financeActiveFilterCategoriesProvider);
 
     final query = _searchController.text.trim().toLowerCase();
     final filtered = allRows.where((row) {
@@ -87,7 +88,6 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
           : a.transaction.id.compareTo(b.transaction.id);
     });
 
-    // Group chronologically by day
     final grouped = <DateTime, List<TransactionWithCategory>>{};
     for (final row in filtered) {
       final dt = row.transaction.transactionDate;
@@ -97,13 +97,19 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
     final groupDates = grouped.keys.toList();
 
     final availableCategories = _typeFilter == null
-        ? categories
-        : categories.where((c) => c.type == _typeFilter).toList();
+        ? activeCategories
+        : activeCategories.where((c) => c.type == _typeFilter).toList();
 
     if (_categoryIdFilter != null &&
         !availableCategories.any((c) => c.id == _categoryIdFilter)) {
       _categoryIdFilter = null;
     }
+
+    final selectedCategory = _categoryIdFilter == null
+        ? null
+        : availableCategories
+            .where((c) => c.id == _categoryIdFilter)
+            .firstOrNull;
 
     return Scaffold(
       backgroundColor: MoneyDesignColors.offWhite,
@@ -131,7 +137,6 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
       ),
       body: Column(
         children: [
-          // Search & Minimal Filters Header
           Container(
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -197,13 +202,19 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                           _categoryIdFilter = null;
                         }),
                       ),
-                      const SizedBox(width: 8),
-                      _CategoryDropdownChip(
-                        categories: availableCategories,
-                        selectedId: _categoryIdFilter,
-                        onSelected: (id) =>
-                            setState(() => _categoryIdFilter = id),
-                      ),
+                      if (availableCategories.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        _FilterChipButton(
+                          label: selectedCategory?.name ?? 'Category',
+                          selected: selectedCategory != null,
+                          trailingChevron: selectedCategory == null,
+                          onTap: () =>
+                              _openSearchableCategoryFilter(availableCategories),
+                          onClear: selectedCategory == null
+                              ? null
+                              : () => setState(() => _categoryIdFilter = null),
+                        ),
+                      ],
                       const SizedBox(width: 6),
                       _FilterChipButton(
                         label: _dateRange == null
@@ -223,7 +234,6 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
           ),
           const Divider(height: 1, color: MoneyDesignColors.borderGrey),
 
-          // Transactions grouped by date
           Expanded(
             child: filtered.isEmpty
                 ? Center(
@@ -234,7 +244,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                         title: 'No Matching Transactions',
                         message: allRows.isEmpty
                             ? 'Add an income or expense to see your ledger here.'
-                            : 'Try clearing your search or date filters.',
+                            : 'Try clearing your search or filters.',
                         actionLabel:
                             allRows.isEmpty ? 'Add Expense' : 'Clear Filters',
                         onAction: () {
@@ -317,6 +327,26 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
     );
   }
 
+  Future<void> _openSearchableCategoryFilter(
+    List<FinanceCategory> categories,
+  ) async {
+    final chosen = await showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _SearchableCategoryFilterSheet(
+        categories: categories,
+        selectedId: _categoryIdFilter,
+      ),
+    );
+    if (chosen == null) return;
+    setState(() => _categoryIdFilter = chosen == -1 ? null : chosen);
+  }
+
   String _formatGroupDate(DateTime day) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -354,18 +384,143 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   }
 }
 
+class _SearchableCategoryFilterSheet extends StatefulWidget {
+  const _SearchableCategoryFilterSheet({
+    required this.categories,
+    required this.selectedId,
+  });
+
+  final List<FinanceCategory> categories;
+  final int? selectedId;
+
+  @override
+  State<_SearchableCategoryFilterSheet> createState() =>
+      _SearchableCategoryFilterSheetState();
+}
+
+class _SearchableCategoryFilterSheetState
+    extends State<_SearchableCategoryFilterSheet> {
+  final _queryController = TextEditingController();
+
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _queryController.text.trim().toLowerCase();
+    final filtered = widget.categories
+        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
+        .toList();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        14,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Filter by Category',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: MoneyDesignColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, size: 20),
+              ),
+            ],
+          ),
+          if (widget.categories.length > 4) ...[
+            const SizedBox(height: 6),
+            TextField(
+              controller: _queryController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search categories...',
+                prefixIcon: const Icon(Icons.search, size: 18),
+                isDense: true,
+                filled: true,
+                fillColor: MoneyDesignColors.offWhite,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: MoneyDesignColors.borderGrey,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 320),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                ListTile(
+                  dense: true,
+                  title: const Text(
+                    'All Categories',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  trailing: widget.selectedId == null
+                      ? const Icon(
+                          Icons.check,
+                          color: MoneyDesignColors.tealPrimary,
+                          size: 18,
+                        )
+                      : null,
+                  onTap: () => Navigator.pop(context, -1),
+                ),
+                const Divider(height: 1),
+                for (final cat in filtered)
+                  ListTile(
+                    dense: true,
+                    title: Text(cat.name),
+                    trailing: widget.selectedId == cat.id
+                        ? const Icon(
+                            Icons.check,
+                            color: MoneyDesignColors.tealPrimary,
+                            size: 18,
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(context, cat.id),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FilterChipButton extends StatelessWidget {
   const _FilterChipButton({
     required this.label,
     required this.selected,
     required this.onTap,
     this.onClear,
+    this.trailingChevron = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onClear;
+  final bool trailingChevron;
 
   @override
   Widget build(BuildContext context) {
@@ -396,6 +551,14 @@ class _FilterChipButton extends StatelessWidget {
                 color: selected ? Colors.white : MoneyDesignColors.textPrimary,
               ),
             ),
+            if (trailingChevron) ...[
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.keyboard_arrow_down,
+                size: 15,
+                color: MoneyDesignColors.mutedText,
+              ),
+            ],
             if (onClear != null) ...[
               const SizedBox(width: 4),
               GestureDetector(
@@ -407,74 +570,6 @@ class _FilterChipButton extends StatelessWidget {
                 ),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryDropdownChip extends StatelessWidget {
-  const _CategoryDropdownChip({
-    required this.categories,
-    required this.selectedId,
-    required this.onSelected,
-  });
-
-  final List<FinanceCategory> categories;
-  final int? selectedId;
-  final ValueChanged<int?> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final selectedCat = selectedId == null
-        ? null
-        : categories.where((c) => c.id == selectedId).firstOrNull;
-    final active = selectedCat != null;
-
-    return PopupMenuButton<int?>(
-      onSelected: (val) => onSelected(val == -1 ? null : val),
-      itemBuilder: (_) => [
-        const PopupMenuItem<int?>(
-          value: -1,
-          child: Text('All Categories'),
-        ),
-        for (final cat in categories)
-          PopupMenuItem<int?>(
-            value: cat.id,
-            child: Text(cat.name),
-          ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        decoration: BoxDecoration(
-          color: active
-              ? MoneyDesignColors.tealPrimary
-              : MoneyDesignColors.offWhite,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: active
-                ? MoneyDesignColors.tealPrimary
-                : MoneyDesignColors.borderGrey,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              selectedCat?.name ?? 'Category',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: active ? Colors.white : MoneyDesignColors.textPrimary,
-              ),
-            ),
-            const SizedBox(width: 2),
-            Icon(
-              Icons.keyboard_arrow_down,
-              size: 16,
-              color: active ? Colors.white : MoneyDesignColors.mutedText,
-            ),
           ],
         ),
       ),

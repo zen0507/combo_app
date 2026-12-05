@@ -25,7 +25,7 @@ void main() {
     final settings = await db.settingsDao.getAllSettings();
 
     expect(folders.length, 3);
-    expect(financeCategories.length, 8);
+    expect(financeCategories.length, 16);
     expect(taskCategories.length, 4);
     expect(settings['theme_mode'], 'system');
   });
@@ -66,7 +66,7 @@ void main() {
   test('FinanceDao calculates income, expenses, balance, and filters', () async {
     final categories = await db.financeDao.getAllCategories();
     final salaryCat = categories.firstWhere((c) => c.name == 'Salary');
-    final foodCat = categories.firstWhere((c) => c.name == 'Food & Dining');
+    final foodCat = categories.firstWhere((c) => c.name == 'Food & Groceries');
 
     final now = DateTime(2026, 11, 20, 10, 0);
     await db.financeDao.insertTransaction(
@@ -98,7 +98,7 @@ void main() {
         .watchTransactions(type: TransactionType.expense)
         .first;
     expect(expensesOnly.length, 1);
-    expect(expensesOnly.first.category?.name, 'Food & Dining');
+    expect(expensesOnly.first.category?.name, 'Food & Groceries');
   });
 
   test('TaskDao handles tasks, subtasks cascade delete, and completion',

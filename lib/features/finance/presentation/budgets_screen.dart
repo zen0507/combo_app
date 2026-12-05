@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/finance_tables.dart';
@@ -12,24 +13,30 @@ import 'category_budget_details_screen.dart';
 import 'finance_charts.dart';
 
 /// Dedicated Budgets Screen accessible from the Finance Menu:
-/// - Overall Budget summary card (Total Allocated, Total Spent, Remaining, Progress)
-/// - Automatic category-based budget list derived from the user's expense categories
-/// - Create/set/edit/delete category budgets
-/// - Tapping any category budget opens [CategoryBudgetDetailsScreen]
+/// - MONTHLY / WEEKLY / YEARLY period tabs with `< date range >` navigation
+/// - Natural scrolling list of ONLY categories the user has used, created, or budgeted
+/// - Compact cards showing Category Name, Allocated, Expense, Remaining, Per day & Progress bar
+/// - Fixed bottom summary strip (`Budget | Expense | Remaining`)
 class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(appPreferencesProvider);
-    final overview = ref.watch(financeBudgetOverviewProvider);
+    final periodState = ref.watch(budgetPeriodProvider);
+    final periodNotifier = ref.read(budgetPeriodProvider.notifier);
+    final overview = ref.watch(financePeriodBudgetOverviewProvider);
     final currencySymbol = prefs.currencySymbol;
+
+    final dateRangeText =
+        '${DateFormat('dd-MMM-yyyy').format(overview.start)} -> ${DateFormat('dd-MMM-yyyy').format(overview.end)}';
 
     return Scaffold(
       backgroundColor: MoneyDesignColors.offWhite,
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: const Text(
           'Budgets',
           style: TextStyle(
@@ -41,153 +48,194 @@ class BudgetsScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Add Category Budget',
-            onPressed: () => _showCreateCategoryWithBudget(context, ref),
+            onPressed: () =>
+                _showCreateOrSelectBudgetDialog(context, ref, overview.period),
             icon: const Icon(
               Icons.add,
               color: MoneyDesignColors.tealPrimary,
             ),
           ),
         ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        children: [
-          // Overall Budget Overview Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: MoneyDesignColors.borderGrey),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Monthly Budget Overview',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: MoneyDesignColors.mutedText,
-                  ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(82),
+          child: Column(
+            children: [
+              // MONTHLY / WEEKLY / YEARLY selector tabs
+              Container(
+                color: Colors.white,
+                child: Row(
+                  children: [
+                    _PeriodTabButton(
+                      label: 'MONTHLY',
+                      selected: periodState.period == BudgetPeriod.monthly,
+                      onTap: () =>
+                          periodNotifier.setPeriod(BudgetPeriod.monthly),
+                    ),
+                    _PeriodTabButton(
+                      label: 'WEEKLY',
+                      selected: periodState.period == BudgetPeriod.weekly,
+                      onTap: () =>
+                          periodNotifier.setPeriod(BudgetPeriod.weekly),
+                    ),
+                    _PeriodTabButton(
+                      label: 'YEARLY',
+                      selected: periodState.period == BudgetPeriod.yearly,
+                      onTap: () =>
+                          periodNotifier.setPeriod(BudgetPeriod.yearly),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    AppFormatters.currency(
+              ),
+              // Dark-teal date range navigation strip
+              Container(
+                color: MoneyDesignColors.tealPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous Period',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => periodNotifier.stepPeriod(-1),
+                      icon:
+                          const Icon(Icons.chevron_left, color: Colors.white),
+                    ),
+                    Expanded(
+                      child: Text(
+                        dateRangeText,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Next Period',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => periodNotifier.stepPeriod(1),
+                      icon:
+                          const Icon(Icons.chevron_right, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: Column(
+        children: [
+          // Natural scrolling category budget cards
+          Expanded(
+            child: overview.categories.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: EmptyStateView(
+                        icon: Icons.pie_chart_outline,
+                        title: 'No Category Budgets Yet',
+                        message:
+                            'Only categories you use in transactions, create, or allocate a budget to appear here.',
+                        actionLabel: 'Add Category Budget',
+                        onAction: () => _showCreateOrSelectBudgetDialog(
+                          context,
+                          ref,
+                          overview.period,
+                        ),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+                    itemCount: overview.categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final item = overview.categories[index];
+                      return _CompactBudgetCard(
+                        item: item,
+                        currencySymbol: currencySymbol,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CategoryBudgetDetailsScreen(
+                              categoryId: item.category.id,
+                              period: overview.period,
+                              start: overview.start,
+                              end: overview.end,
+                            ),
+                          ),
+                        ),
+                        onEditBudget: () => showEditCategoryBudgetDialog(
+                          context,
+                          ref,
+                          item.category,
+                          period: overview.period,
+                        ),
+                        onDeleteBudget: () =>
+                            _handleDeleteBudget(context, ref, item.category),
+                      );
+                    },
+                  ),
+          ),
+
+          // Sticky bottom summary bar (`Budget | Expense | Remaining`)
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: MoneyDesignColors.borderGrey),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _SummaryFooterCell(
+                    label: 'Budget',
+                    value: AppFormatters.currency(
                       overview.totalCategoryAllocated,
                       symbol: currencySymbol,
                     ),
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: MoneyDesignColors.tealPrimary,
-                    ),
+                    color: MoneyDesignColors.tealPrimary,
                   ),
                 ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: overview.progress,
-                    minHeight: 7,
-                    backgroundColor: MoneyDesignColors.offWhite,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      overview.isOverBudget
-                          ? MoneyDesignColors.expenseRed
-                          : MoneyDesignColors.tealPrimary,
+                Container(
+                  width: 1,
+                  height: 28,
+                  color: MoneyDesignColors.borderGrey,
+                ),
+                Expanded(
+                  child: _SummaryFooterCell(
+                    label: 'Expense',
+                    value: AppFormatters.currency(
+                      overview.totalSpent,
+                      symbol: currencySymbol,
                     ),
+                    color: MoneyDesignColors.expenseRed,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _BudgetMetric(
-                        label: 'Total Spent',
-                        value: AppFormatters.currency(
-                          overview.totalSpent,
-                          symbol: currencySymbol,
-                        ),
-                        valueColor: MoneyDesignColors.textPrimary,
-                      ),
+                Container(
+                  width: 1,
+                  height: 28,
+                  color: MoneyDesignColors.borderGrey,
+                ),
+                Expanded(
+                  child: _SummaryFooterCell(
+                    label: 'Remaining',
+                    value: AppFormatters.currency(
+                      overview.remaining,
+                      symbol: currencySymbol,
                     ),
-                    Expanded(
-                      child: _BudgetMetric(
-                        label: overview.isOverBudget ? 'Over Budget' : 'Remaining',
-                        value: AppFormatters.currency(
-                          overview.isOverBudget
-                              ? -overview.remaining
-                              : overview.remaining,
-                          symbol: currencySymbol,
-                        ),
-                        valueColor: overview.isOverBudget
-                            ? MoneyDesignColors.expenseRed
-                            : MoneyDesignColors.incomeGreen,
-                        alignEnd: true,
-                      ),
-                    ),
-                  ],
+                    color: overview.isOverBudget
+                        ? MoneyDesignColors.expenseRed
+                        : MoneyDesignColors.incomeGreen,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Category Budgets',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: MoneyDesignColors.textPrimary,
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: MoneyDesignColors.tealPrimary,
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () => _showCreateCategoryWithBudget(context, ref),
-                icon: const Icon(Icons.add, size: 17),
-                label: const Text('New Category'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          if (overview.categories.isEmpty)
-            EmptyStateView(
-              icon: Icons.pie_chart_outline,
-              title: 'No Expense Categories',
-              message: 'Add an expense category to set monthly budgets.',
-              actionLabel: 'Add Category Budget',
-              onAction: () => _showCreateCategoryWithBudget(context, ref),
-            )
-          else
-            for (final item in overview.categories) ...[
-              _CategoryBudgetTile(
-                item: item,
-                currencySymbol: currencySymbol,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CategoryBudgetDetailsScreen(
-                      categoryId: item.category.id,
-                    ),
-                  ),
-                ),
-                onEditBudget: () =>
-                    showEditCategoryBudgetDialog(context, ref, item.category),
-                onDeleteBudget: () =>
-                    _handleDeleteBudget(context, ref, item.category),
-              ),
-              const SizedBox(height: 10),
-            ],
         ],
       ),
     );
@@ -238,7 +286,7 @@ class BudgetsScreen extends ConsumerWidget {
     final ok = await showConfirmDialog(
       context,
       title: 'Clear Budget?',
-      message: 'Remove the monthly budget allocation for "${category.name}"?',
+      message: 'Remove the budget allocation for "${category.name}"?',
     );
     if (ok) {
       await ref
@@ -247,62 +295,65 @@ class BudgetsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _showCreateCategoryWithBudget(
+  Future<void> _showCreateOrSelectBudgetDialog(
     BuildContext context,
     WidgetRef ref,
+    BudgetPeriod period,
   ) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => const _AddBudgetCategoryDialog(),
+      builder: (_) => _AddCategoryBudgetDialog(period: period),
     );
   }
 }
 
-class _BudgetMetric extends StatelessWidget {
-  const _BudgetMetric({
+class _PeriodTabButton extends StatelessWidget {
+  const _PeriodTabButton({
     required this.label,
-    required this.value,
-    required this.valueColor,
-    this.alignEnd = false,
+    required this.selected,
+    required this.onTap,
   });
 
   final String label;
-  final String value;
-  final Color valueColor;
-  final bool alignEnd;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment:
-          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: MoneyDesignColors.mutedText,
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected
+                    ? MoneyDesignColors.tealPrimary
+                    : MoneyDesignColors.borderGrey,
+                width: selected ? 2.5 : 1,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
           child: Text(
-            value,
+            label,
             style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              color: valueColor,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected
+                  ? MoneyDesignColors.tealPrimary
+                  : MoneyDesignColors.mutedText,
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _CategoryBudgetTile extends StatelessWidget {
-  const _CategoryBudgetTile({
+class _CompactBudgetCard extends StatelessWidget {
+  const _CompactBudgetCard({
     required this.item,
     required this.currencySymbol,
     required this.onTap,
@@ -323,121 +374,174 @@ class _CategoryBudgetTile extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isOver
                   ? MoneyDesignColors.expenseRed.withValues(alpha: 0.4)
                   : MoneyDesignColors.borderGrey,
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      item.category.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: MoneyDesignColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    padding: EdgeInsets.zero,
-                    iconSize: 19,
-                    icon: const Icon(
-                      Icons.more_horiz,
-                      color: MoneyDesignColors.mutedText,
-                    ),
-                    onSelected: (action) {
-                      if (action == 'edit') {
-                        onEditBudget();
-                      } else if (action == 'delete') {
-                        onDeleteBudget();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Text(hasBudget ? 'Edit Budget' : 'Set Budget'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Delete / Clear Budget'),
-                      ),
-                    ],
-                  ),
-                ],
+              // Subtle category icon circle
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: MoneyDesignColors.tileBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _iconForName(item.category.iconName),
+                  size: 19,
+                  color: MoneyDesignColors.tealPrimary,
+                ),
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      hasBudget
-                          ? 'Spent ${AppFormatters.currency(item.spent, symbol: currencySymbol)} of ${AppFormatters.currency(item.allocated, symbol: currencySymbol)}'
-                          : 'Spent ${AppFormatters.currency(item.spent, symbol: currencySymbol)} · No budget set',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: MoneyDesignColors.mutedText,
-                      ),
+              const SizedBox(width: 12),
+
+              // Main content column
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.category.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: MoneyDesignColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (hasBudget)
+                          Text(
+                            AppFormatters.currency(
+                              item.allocated,
+                              symbol: currencySymbol,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: MoneyDesignColors.tealPrimary,
+                            ),
+                          )
+                        else
+                          InkWell(
+                            onTap: onEditBudget,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                'Set Budget',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: MoneyDesignColors.tealPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (hasBudget)
-                    Text(
-                      isOver
-                          ? 'Over ${AppFormatters.currency(-item.remaining, symbol: currencySymbol)}'
-                          : '${AppFormatters.currency(item.remaining, symbol: currencySymbol)} left',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: isOver
-                            ? MoneyDesignColors.expenseRed
-                            : MoneyDesignColors.incomeGreen,
-                      ),
-                    )
-                  else
-                    GestureDetector(
-                      onTap: onEditBudget,
-                      child: const Text(
-                        'Set Budget',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: MoneyDesignColors.tealPrimary,
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: item.progress,
+                        minHeight: 5,
+                        backgroundColor: MoneyDesignColors.offWhite,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isOver
+                              ? MoneyDesignColors.expenseRed
+                              : MoneyDesignColors.tealPrimary,
                         ),
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: item.progress,
-                  minHeight: 5,
-                  backgroundColor: MoneyDesignColors.offWhite,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    isOver
-                        ? MoneyDesignColors.expenseRed
-                        : MoneyDesignColors.tealPrimary,
-                  ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Expense ${AppFormatters.currency(item.spent, symbol: currencySymbol)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: MoneyDesignColors.expenseRed,
+                            ),
+                          ),
+                        ),
+                        if (hasBudget)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                isOver
+                                    ? 'Over ${AppFormatters.currency(-item.remaining, symbol: currencySymbol)}'
+                                    : 'Remaining ${AppFormatters.currency(item.remaining, symbol: currencySymbol)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isOver
+                                      ? MoneyDesignColors.expenseRed
+                                      : MoneyDesignColors.incomeGreen,
+                                ),
+                              ),
+                              Text(
+                                'Per day ${AppFormatters.currency(item.perDayRemaining < 0 ? 0 : item.perDayRemaining, symbol: currencySymbol)}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: MoneyDesignColors.mutedText,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
+              ),
+
+              PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                iconSize: 19,
+                icon: const Icon(
+                  Icons.more_vert,
+                  color: MoneyDesignColors.mutedText,
+                ),
+                onSelected: (action) {
+                  if (action == 'edit') {
+                    onEditBudget();
+                  } else if (action == 'delete') {
+                    onDeleteBudget();
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Text(hasBudget ? 'Edit Budget' : 'Set Budget'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete / Clear Budget'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -445,28 +549,94 @@ class _CategoryBudgetTile extends StatelessWidget {
       ),
     );
   }
+
+  IconData _iconForName(String iconName) {
+    return switch (iconName) {
+      'restaurant' => Icons.restaurant_outlined,
+      'home' => Icons.home_outlined,
+      'directions_car' => Icons.directions_car_outlined,
+      'medical_services' => Icons.medical_services_outlined,
+      'school' => Icons.school_outlined,
+      'shopping_bag' => Icons.shopping_bag_outlined,
+      'movie' => Icons.movie_outlined,
+      'spa' => Icons.spa_outlined,
+      'account_balance' => Icons.account_balance_outlined,
+      _ => Icons.category_outlined,
+    };
+  }
 }
 
-/// Dialog to set/edit a single category's monthly budget allocation.
+class _SummaryFooterCell extends StatelessWidget {
+  const _SummaryFooterCell({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog to set or edit a category's budget allocation for [period].
 Future<void> showEditCategoryBudgetDialog(
   BuildContext context,
   WidgetRef ref,
-  FinanceCategory category,
-) async {
+  FinanceCategory category, {
+  BudgetPeriod period = BudgetPeriod.monthly,
+}) async {
   final value = await showDialog<double>(
     context: context,
-    builder: (_) => _EditCategoryBudgetDialog(category: category),
+    builder: (_) => _EditCategoryBudgetDialog(
+      category: category,
+      period: period,
+    ),
   );
   if (value != null && value >= 0) {
+    final monthly = FinanceRepository.toMonthlyBudget(value, period);
     await ref
         .read(financeRepositoryProvider)
-        .updateCategoryBudget(category.id, value);
+        .updateCategoryBudget(category.id, monthly);
   }
 }
 
 class _EditCategoryBudgetDialog extends StatefulWidget {
-  const _EditCategoryBudgetDialog({required this.category});
+  const _EditCategoryBudgetDialog({
+    required this.category,
+    required this.period,
+  });
+
   final FinanceCategory category;
+  final BudgetPeriod period;
 
   @override
   State<_EditCategoryBudgetDialog> createState() =>
@@ -479,10 +649,12 @@ class _EditCategoryBudgetDialogState extends State<_EditCategoryBudgetDialog> {
   @override
   void initState() {
     super.initState();
+    final scaled = FinanceRepository.scaleMonthlyBudget(
+      widget.category.budgetAmount,
+      widget.period,
+    );
     _controller = TextEditingController(
-      text: widget.category.budgetAmount > 0
-          ? widget.category.budgetAmount.toStringAsFixed(0)
-          : '',
+      text: scaled > 0 ? scaled.toStringAsFixed(0) : '',
     );
   }
 
@@ -494,14 +666,19 @@ class _EditCategoryBudgetDialogState extends State<_EditCategoryBudgetDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final periodLabel = switch (widget.period) {
+      BudgetPeriod.monthly => 'Monthly',
+      BudgetPeriod.weekly => 'Weekly',
+      BudgetPeriod.yearly => 'Yearly',
+    };
     return AlertDialog(
       title: Text('${widget.category.name} Budget'),
       content: TextField(
         controller: _controller,
         autofocus: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
-          labelText: 'Monthly Allocation (0 to clear)',
+        decoration: InputDecoration(
+          labelText: '$periodLabel Allocation (0 to clear)',
         ),
       ),
       actions: [
@@ -524,16 +701,20 @@ class _EditCategoryBudgetDialogState extends State<_EditCategoryBudgetDialog> {
   }
 }
 
-class _AddBudgetCategoryDialog extends ConsumerStatefulWidget {
-  const _AddBudgetCategoryDialog();
+class _AddCategoryBudgetDialog extends ConsumerStatefulWidget {
+  const _AddCategoryBudgetDialog({required this.period});
+
+  final BudgetPeriod period;
 
   @override
-  ConsumerState<_AddBudgetCategoryDialog> createState() =>
-      _AddBudgetCategoryDialogState();
+  ConsumerState<_AddCategoryBudgetDialog> createState() =>
+      _AddCategoryBudgetDialogState();
 }
 
-class _AddBudgetCategoryDialogState
-    extends ConsumerState<_AddBudgetCategoryDialog> {
+class _AddCategoryBudgetDialogState
+    extends ConsumerState<_AddCategoryBudgetDialog> {
+  int? _selectedCategoryId;
+  bool _creatingCustom = false;
   final _nameController = TextEditingController();
   final _budgetController = TextEditingController();
 
@@ -546,26 +727,83 @@ class _AddBudgetCategoryDialogState
 
   @override
   Widget build(BuildContext context) {
+    final allExpenseCategories =
+        (ref.watch(financeCategoriesProvider).value ?? [])
+            .where((c) => c.type == TransactionType.expense)
+            .toList();
+
+    if (!_creatingCustom &&
+        _selectedCategoryId == null &&
+        allExpenseCategories.isNotEmpty) {
+      final unbudgeted = allExpenseCategories
+          .where((c) => c.budgetAmount <= 0)
+          .firstOrNull;
+      _selectedCategoryId =
+          unbudgeted?.id ?? allExpenseCategories.first.id;
+    }
+
+    final periodLabel = switch (widget.period) {
+      BudgetPeriod.monthly => 'Monthly',
+      BudgetPeriod.weekly => 'Weekly',
+      BudgetPeriod.yearly => 'Yearly',
+    };
+
     return AlertDialog(
-      title: const Text('New Budget Category'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _nameController,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Category Name'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _budgetController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Monthly Budget (optional)',
+      title: const Text('Add Category Budget'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('Existing'),
+                  selected: !_creatingCustom,
+                  onSelected: (_) => setState(() => _creatingCustom = false),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('New Category'),
+                  selected: _creatingCustom,
+                  onSelected: (_) => setState(() => _creatingCustom = true),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            if (!_creatingCustom)
+              DropdownButtonFormField<int>(
+                isExpanded: true,
+                initialValue: _selectedCategoryId,
+                decoration: const InputDecoration(labelText: 'Expense Category'),
+                items: [
+                  for (final cat in allExpenseCategories)
+                    DropdownMenuItem(
+                      value: cat.id,
+                      child: Text(cat.name),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _selectedCategoryId = v),
+              )
+            else
+              TextField(
+                controller: _nameController,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration:
+                    const InputDecoration(labelText: 'New Category Name'),
+              ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _budgetController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: '$periodLabel Budget Amount',
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -577,18 +815,28 @@ class _AddBudgetCategoryDialogState
             backgroundColor: MoneyDesignColors.tealPrimary,
           ),
           onPressed: () async {
-            final name = _nameController.text.trim();
-            if (name.isEmpty) return;
-            final budget = double.tryParse(_budgetController.text.trim()) ?? 0.0;
-            await ref.read(financeRepositoryProvider).createCategory(
-                  name: name,
-                  type: TransactionType.expense,
-                  budgetAmount: budget < 0 ? 0.0 : budget,
-                  colorValue: MoneyDesignColors.tealPrimary.toARGB32(),
-                );
+            final amount =
+                double.tryParse(_budgetController.text.trim()) ?? 0.0;
+            if (amount <= 0) return;
+            final monthly =
+                FinanceRepository.toMonthlyBudget(amount, widget.period);
+            final repo = ref.read(financeRepositoryProvider);
+
+            if (_creatingCustom) {
+              final name = _nameController.text.trim();
+              if (name.isEmpty) return;
+              await repo.createCategory(
+                name: name,
+                type: TransactionType.expense,
+                budgetAmount: monthly,
+                colorValue: MoneyDesignColors.tealPrimary.toARGB32(),
+              );
+            } else if (_selectedCategoryId != null) {
+              await repo.updateCategoryBudget(_selectedCategoryId!, monthly);
+            }
             if (context.mounted) Navigator.pop(context);
           },
-          child: const Text('Add'),
+          child: const Text('Save'),
         ),
       ],
     );

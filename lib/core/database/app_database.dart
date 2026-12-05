@@ -182,6 +182,141 @@ class AppDatabase extends _$AppDatabase {
       }
     });
   }
+
+  static List<FinanceCategoriesCompanion> _defaultFinanceCategoryCompanions() {
+    return [
+      // Income categories (separate list)
+      FinanceCategoriesCompanion.insert(
+        name: 'Salary',
+        type: TransactionType.income,
+        iconName: const Value('payments'),
+        colorValue: const Value(0xFF1D7A4C),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Freelance',
+        type: TransactionType.income,
+        iconName: const Value('work'),
+        colorValue: const Value(0xFF1D7A4C),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Business',
+        type: TransactionType.income,
+        iconName: const Value('storefront'),
+        colorValue: const Value(0xFF1D7A4C),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Investments / Interest',
+        type: TransactionType.income,
+        iconName: const Value('trending_up'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Gifts',
+        type: TransactionType.income,
+        iconName: const Value('card_giftcard'),
+        colorValue: const Value(0xFF1D7A4C),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Other Income',
+        type: TransactionType.income,
+        iconName: const Value('account_balance_wallet'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      // Expense categories (10 practical everyday defaults, 0.0 budget until allocated)
+      FinanceCategoriesCompanion.insert(
+        name: 'Food & Groceries',
+        type: TransactionType.expense,
+        iconName: const Value('restaurant'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Housing & Bills',
+        type: TransactionType.expense,
+        iconName: const Value('home'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Transportation',
+        type: TransactionType.expense,
+        iconName: const Value('directions_car'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Health',
+        type: TransactionType.expense,
+        iconName: const Value('medical_services'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Education',
+        type: TransactionType.expense,
+        iconName: const Value('school'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Shopping',
+        type: TransactionType.expense,
+        iconName: const Value('shopping_bag'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Entertainment',
+        type: TransactionType.expense,
+        iconName: const Value('movie'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Personal Care',
+        type: TransactionType.expense,
+        iconName: const Value('spa'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Finance',
+        type: TransactionType.expense,
+        iconName: const Value('account_balance'),
+        colorValue: const Value(0xFF1B5E58),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+      FinanceCategoriesCompanion.insert(
+        name: 'Others',
+        type: TransactionType.expense,
+        iconName: const Value('category'),
+        colorValue: const Value(0xFF64706F),
+        budgetAmount: const Value(0.0),
+        isDefault: const Value(true),
+      ),
+    ];
+  }
 }
 
 LazyDatabase _openConnection() {

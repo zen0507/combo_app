@@ -99,6 +99,23 @@ void main() {
       ),
     );
 
+    final financeCats = await db.financeDao.getAllCategories();
+    final foodCat =
+        financeCats.firstWhere((c) => c.name == 'Food & Groceries');
+    await db.financeDao.updateCategory(
+      foodCat.id,
+      const FinanceCategoriesCompanion(budgetAmount: Value(5000)),
+    );
+    await db.financeDao.insertTransaction(
+      FinanceTransactionsCompanion.insert(
+        title: 'Fresh Vegetables',
+        amount: 320,
+        type: TransactionType.expense,
+        categoryId: Value(foodCat.id),
+        transactionDate: DateTime.now(),
+      ),
+    );
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -138,11 +155,17 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // 3. Money (Minimal Overview + Quick Actions + All Transactions + Budgets + Category Details + Reports + Settings)
+    // 3. Money (Minimal Overview + Calendar + All Transactions + Budgets + Category Details + Reports + Settings)
     await tester.tap(find.text('Money'));
     await tester.pumpAndSettle();
     expect(find.text('Total Balance'), findsOneWidget);
     expect(find.text('Recent Transactions'), findsOneWidget);
+
+    await tester.tap(find.text('CALENDAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sun'), findsOneWidget);
+    await tester.tap(find.text('OVERVIEW'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('See All'));
     await tester.pumpAndSettle();
@@ -154,10 +177,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Budgets'));
     await tester.pumpAndSettle();
-    expect(find.text('Monthly Budget Overview'), findsOneWidget);
-    await tester.tap(find.text('Food & Dining'));
+    expect(find.text('MONTHLY'), findsOneWidget);
+    await tester.tap(find.text('Food & Groceries'));
     await tester.pumpAndSettle();
-    expect(find.text('Food & Dining Transactions'), findsOneWidget);
+    expect(find.text('Food & Groceries Transactions'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back'));
@@ -223,6 +246,23 @@ void main() {
     await tester.tap(find.byTooltip('Security, Settings & Backup'));
     await tester.pumpAndSettle();
     expect(find.text('Settings & Backup'), findsOneWidget);
+
+    final financeCats = await db.financeDao.getAllCategories();
+    final foodCat =
+        financeCats.firstWhere((c) => c.name == 'Food & Groceries');
+    await db.financeDao.updateCategory(
+      foodCat.id,
+      const FinanceCategoriesCompanion(budgetAmount: Value(5000)),
+    );
+    await db.financeDao.insertTransaction(
+      FinanceTransactionsCompanion.insert(
+        title: 'Fresh Vegetables',
+        amount: 320,
+        type: TransactionType.expense,
+        categoryId: Value(foodCat.id),
+        transactionDate: DateTime.now(),
+      ),
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

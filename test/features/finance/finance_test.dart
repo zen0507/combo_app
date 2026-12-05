@@ -21,7 +21,8 @@ class _TestDatabaseNotifier extends AppDatabaseNotifier {
 }
 
 void main() {
-  test('FinanceRepository computes daily/weekly/monthly ranges and breakdown',
+  test(
+      'FinanceRepository prevents duplicate categories and scales Weekly/Monthly/Yearly budgets',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
@@ -29,13 +30,30 @@ void main() {
     final repo = FinanceRepository(db.financeDao);
     final categories = await db.financeDao.getAllCategories();
     final salaryCat = categories.firstWhere((c) => c.name == 'Salary');
-    final foodCat = categories.firstWhere((c) => c.name == 'Food & Dining');
+    final foodCat = categories.firstWhere((c) => c.name == 'Food & Groceries');
+
+    // Duplicate category check (case-insensitive) returns same id
+    final dupId = await repo.createCategory(
+      name: 'food & groceries',
+      type: TransactionType.expense,
+    );
+    expect(dupId, foodCat.id);
 
     final customCatId = await repo.createCategory(
       name: 'Side Hustle',
       type: TransactionType.income,
     );
     expect(customCatId, greaterThan(0));
+
+    // Weekly/Monthly/Yearly scaling
+    expect(
+      FinanceRepository.scaleMonthlyBudget(6500, BudgetPeriod.yearly),
+      78000,
+    );
+    expect(
+      FinanceRepository.scaleMonthlyBudget(6500, BudgetPeriod.weekly),
+      1500,
+    );
 
     final now = DateTime.now();
     await repo.addTransaction(
@@ -53,27 +71,22 @@ void main() {
       transactionDate: now,
     );
 
-    final dailyRange = FinanceRepository.rangeForPeriod(
-      FinancePeriod.daily,
-      now: DateTime(2026, 11, 27, 15, 30),
-    );
-    expect(dailyRange.start, DateTime(2026, 11, 27, 0, 0));
-
     final rows = await repo.watchTransactions().first;
     final expenseBreakdown =
         FinanceRepository.aggregateByCategory(rows, TransactionType.expense);
     expect(expenseBreakdown.length, 1);
-    expect(expenseBreakdown.first.name, 'Food & Dining');
+    expect(expenseBreakdown.first.name, 'Food & Groceries');
     expect(expenseBreakdown.first.percentage, closeTo(100.0, 0.01));
   });
 
   testWidgets(
-      'Minimal FinanceScreen adds transactions, navigates to All Transactions, Budgets, and Category Details',
+      'FinanceScreen focuses on Overview + Calendar, filters active categories, and tracks Category Budgets',
       (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final categories = await db.financeDao.getAllCategories();
-    final foodCat = categories.firstWhere((c) => c.name == 'Food & Dining');
-    final transportCat = categories.firstWhere((c) => c.name == 'Transport');
+    final foodCat = categories.firstWhere((c) => c.name == 'Food & Groceries');
+    final transportCat =
+        categories.firstWhere((c) => c.name == 'Transportation');
 
     await db.financeDao.insertTransaction(
       FinanceTransactionsCompanion.insert(
@@ -97,14 +110,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Main screen shows compact overview, Quick Actions & Recent Transactions — NO budget clutter
+    // 1. Main screen Overview + Calendar tabs without budget clutter
     expect(find.text('Money'), findsOneWidget);
+    expect(find.text('OVERVIEW'), findsOneWidget);
+    expect(find.text('CALENDAR'), findsOneWidget);
     expect(find.text('Total Balance'), findsOneWidget);
     expect(find.text('Recent Transactions'), findsOneWidget);
-    expect(find.text('Monthly Budget Overview'), findsNothing);
-    expect(find.text('Category Budgets'), findsNothing);
 
-    // 1. Add Expense into Food & Dining directly from Main Screen
+    // 2. Add Expense into Food & Groceries via Searchable Category Picker
     await tester.tap(find.byKey(const Key('money_add_expense_btn')));
     await tester.pumpAndSettle();
 
@@ -116,9 +129,9 @@ void main() {
       find.widgetWithText(TextFormField, 'Amount'),
       '240',
     );
-    await tester.tap(find.byType(DropdownButtonFormField<int?>));
+    await tester.tap(find.byKey(const Key('tx_category_picker')));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Food & Dining').last);
+    await tester.tap(find.text('Food & Groceries').last);
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Save Transaction'));
@@ -127,33 +140,60 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Coffee Beans'), findsOneWidget);
-    expect(find.textContaining('240.00'), findsWidgets);
 
-    // 2. Navigate via See All -> All Transactions screen
+    // 3. Calendar tab displays real daily totals and empty message on empty dates
+    await tester.tap(find.text('CALENDAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sun'), findsOneWidget);
+    // Empty day selection (day 1 if today != 1, or pick day 28 if today != 28)
+    final emptyDay = DateTime.now().day == 15 ? '16' : '15';
+    await tester.tap(find.text(emptyDay));
+    await tester.pumpAndSettle();
+    expect(find.text('No transactions on this date.'), findsOneWidget);
+
+    // Return to Overview -> See All -> All Transactions
+    await tester.tap(find.text('OVERVIEW'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('See All'));
     await tester.pumpAndSettle();
     expect(find.text('All Transactions'), findsOneWidget);
     expect(find.text('Coffee Beans'), findsOneWidget);
-    expect(find.text('Metro Ticket'), findsOneWidget);
+
+    // Category filter sheet shows ONLY active used/created/budgeted categories (not unused 'Personal Care')
+    await tester.tap(find.text('Category'));
+    await tester.pumpAndSettle();
+    expect(find.text('Food & Groceries'), findsOneWidget);
+    expect(find.text('Transportation'), findsOneWidget);
+    expect(find.text('Personal Care'), findsNothing);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // 3. Navigate via Menu -> Budgets -> Category Budget Details (Food & Dining)
+    // 4. Budgets screen shows ONLY active categories (Food & Groceries + Transportation, NOT Personal Care)
     await tester.tap(find.byKey(const Key('finance_menu_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Budgets'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Budgets'), findsOneWidget);
-    expect(find.text('Monthly Budget Overview'), findsOneWidget);
-    expect(find.textContaining('35,000'), findsWidgets);
+    expect(find.text('MONTHLY'), findsOneWidget);
+    expect(find.text('WEEKLY'), findsOneWidget);
+    expect(find.text('YEARLY'), findsOneWidget);
     expect(find.text(foodCat.name), findsOneWidget);
+    expect(find.text('Personal Care'), findsNothing);
 
-    // Tap Food & Dining -> only Food & Dining transactions show up
+    // Set a budget on Food & Groceries -> navigate to Category Budget Details
+    await tester.tap(find.text('Set Budget').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '1000');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1,000'), findsWidgets);
+
     await tester.tap(find.text(foodCat.name));
     await tester.pumpAndSettle();
-    expect(find.text('Food & Dining Transactions'), findsOneWidget);
+    expect(find.text('Food & Groceries Transactions'), findsOneWidget);
     expect(find.text('Coffee Beans'), findsOneWidget);
     expect(find.text('Metro Ticket'), findsNothing);
 

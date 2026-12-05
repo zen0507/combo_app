@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/finance_tables.dart';
@@ -14,28 +15,33 @@ import 'finance_transaction_sheet.dart';
 
 /// Dedicated Category Budget Details screen:
 /// - Shows selected category's allocated budget, total spent, remaining budget, and progress
-/// - Lists ONLY transactions belonging to that category
-/// - Supports opening/editing/deleting transactions and updating the category's budget
+/// - Filtered strictly to the selected budget period (`start` .. `end`) and `categoryId`
+/// - Supports editing/deleting the budget and viewing/editing/deleting individual transactions
 class CategoryBudgetDetailsScreen extends ConsumerWidget {
   const CategoryBudgetDetailsScreen({
     super.key,
     required this.categoryId,
+    required this.period,
+    required this.start,
+    required this.end,
   });
 
   final int categoryId;
+  final BudgetPeriod period;
+  final DateTime start;
+  final DateTime end;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(appPreferencesProvider);
     final currencySymbol = prefs.currencySymbol;
-    final budgetOverview = ref.watch(financeBudgetOverviewProvider);
+    final categories = ref.watch(financeCategoriesProvider).value ?? [];
     final allRows = ref.watch(financeAllTransactionsProvider).value ?? [];
 
-    final status = budgetOverview.categories
-        .where((c) => c.category.id == categoryId)
-        .firstOrNull;
+    final category =
+        categories.where((c) => c.id == categoryId).firstOrNull;
 
-    if (status == null) {
+    if (category == null) {
       return Scaffold(
         backgroundColor: MoneyDesignColors.offWhite,
         appBar: AppBar(title: const Text('Category Budget')),
@@ -43,12 +49,29 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
       );
     }
 
-    final categoryRows = allRows
-        .where((row) => row.transaction.categoryId == categoryId)
-        .toList();
+    final categoryRows = allRows.where((row) {
+      final tx = row.transaction;
+      if (tx.categoryId != categoryId || tx.type != TransactionType.expense) {
+        return false;
+      }
+      return !tx.transactionDate.isBefore(start) &&
+          !tx.transactionDate.isAfter(end);
+    }).toList();
 
-    final hasBudget = status.allocated > 0;
-    final isOver = status.isOverBudget;
+    final spent = categoryRows.fold<double>(
+      0.0,
+      (sum, row) => sum + row.transaction.amount,
+    );
+    final allocated =
+        FinanceRepository.scaleMonthlyBudget(category.budgetAmount, period);
+    final remaining = allocated - spent;
+    final hasBudget = allocated > 0;
+    final isOver = hasBudget && spent > allocated;
+    final progress =
+        allocated <= 0 ? (spent > 0 ? 1.0 : 0.0) : (spent / allocated).clamp(0.0, 1.0);
+
+    final periodRangeLabel =
+        '${DateFormat('dd-MMM-yyyy').format(start)} -> ${DateFormat('dd-MMM-yyyy').format(end)}';
 
     return Scaffold(
       backgroundColor: MoneyDesignColors.offWhite,
@@ -56,7 +79,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         title: Text(
-          status.category.name,
+          category.name,
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
@@ -68,16 +91,29 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
             style: TextButton.styleFrom(
               foregroundColor: MoneyDesignColors.tealPrimary,
             ),
-            onPressed: () =>
-                showEditCategoryBudgetDialog(context, ref, status.category),
-            child: Text(hasBudget ? 'Edit Budget' : 'Set Budget'),
+            onPressed: () => showEditCategoryBudgetDialog(
+              context,
+              ref,
+              category,
+              period: period,
+            ),
+            child: Text(hasBudget ? 'Edit' : 'Set Budget'),
           ),
+          if (hasBudget)
+            IconButton(
+              tooltip: 'Clear Budget',
+              onPressed: () => _clearBudget(context, ref, category),
+              icon: const Icon(
+                Icons.delete_outline,
+                color: MoneyDesignColors.expenseRed,
+                size: 20,
+              ),
+            ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          // Budget Summary Card for this Category
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -93,21 +129,21 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  hasBudget ? 'Allocated Monthly Budget' : 'No Budget Limit Set',
+                  periodRangeLabel,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: MoneyDesignColors.mutedText,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   hasBudget
                       ? AppFormatters.currency(
-                          status.allocated,
+                          allocated,
                           symbol: currencySymbol,
                         )
-                      : 'Not set',
+                      : 'No Budget Allocated',
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
@@ -118,7 +154,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: status.progress,
+                    value: progress,
                     minHeight: 7,
                     backgroundColor: MoneyDesignColors.offWhite,
                     valueColor: AlwaysStoppedAnimation<Color>(
@@ -136,7 +172,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Total Spent (This Month)',
+                            'Total Spent',
                             style: TextStyle(
                               fontSize: 12,
                               color: MoneyDesignColors.mutedText,
@@ -145,13 +181,13 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             AppFormatters.currency(
-                              status.spent,
+                              spent,
                               symbol: currencySymbol,
                             ),
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: MoneyDesignColors.textPrimary,
+                              color: MoneyDesignColors.expenseRed,
                             ),
                           ),
                         ],
@@ -171,7 +207,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             AppFormatters.currency(
-                              isOver ? -status.remaining : status.remaining,
+                              isOver ? -remaining : remaining,
                               symbol: currencySymbol,
                             ),
                             style: TextStyle(
@@ -195,7 +231,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${status.category.name} Transactions',
+                  '${category.name} Transactions',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -229,7 +265,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                 border: Border.all(color: MoneyDesignColors.borderGrey),
               ),
               child: const Text(
-                'No transactions recorded for this category yet.',
+                'No transactions recorded for this category in this period.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: MoneyDesignColors.mutedText),
               ),
@@ -315,6 +351,23 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _clearBudget(
+    BuildContext context,
+    WidgetRef ref,
+    FinanceCategory category,
+  ) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Clear Budget?',
+      message: 'Remove the monthly budget limit for "${category.name}"?',
+    );
+    if (ok) {
+      await ref
+          .read(financeRepositoryProvider)
+          .updateCategoryBudget(category.id, 0.0);
+    }
   }
 
   Future<void> _deleteTx(

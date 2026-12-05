@@ -15,6 +15,13 @@ enum FinancePeriod {
   custom,
 }
 
+/// Budget period granularity shown on the Budgets screen.
+enum BudgetPeriod {
+  monthly,
+  weekly,
+  yearly,
+}
+
 /// Aggregated total for a single category (used by charts and breakdown lists).
 class CategoryTotal {
   const CategoryTotal({
@@ -54,18 +61,45 @@ class FinanceRepository {
     required String name,
     required TransactionType type,
     double budgetAmount = 0.0,
-    int colorValue = 0xFF1D5D9B,
+    int colorValue = 0xFF1B5E58,
     String iconName = 'category',
-  }) {
+  }) async {
+    final trimmed = name.trim();
+    final existing = await _financeDao.getAllCategories();
+    final dup = existing.where(
+      (c) =>
+          c.type == type &&
+          c.name.trim().toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (dup.isNotEmpty) {
+      final match = dup.first;
+      if (budgetAmount > 0 && match.budgetAmount <= 0) {
+        await updateCategoryBudget(match.id, budgetAmount);
+      }
+      return match.id;
+    }
+
     return _financeDao.insertCategory(
       FinanceCategoriesCompanion.insert(
-        name: name.trim(),
+        name: trimmed,
         type: type,
         budgetAmount: Value(budgetAmount < 0 ? 0.0 : budgetAmount),
         colorValue: Value(colorValue),
         iconName: Value(iconName),
         isDefault: const Value(false),
       ),
+    );
+  }
+
+  /// Checks whether a category with [name] already exists for [type].
+  Future<bool> categoryExists({
+    required String name,
+    required TransactionType type,
+  }) async {
+    final trimmed = name.trim().toLowerCase();
+    final existing = await _financeDao.getAllCategories();
+    return existing.any(
+      (c) => c.type == type && c.name.trim().toLowerCase() == trimmed,
     );
   }
 
@@ -296,6 +330,83 @@ class FinanceRepository {
       ];
     }
     return points;
+  }
+
+  /// Resolves inclusive start & end boundaries for a [BudgetPeriod] centered at [anchor].
+  static ({DateTime start, DateTime end}) rangeForBudgetPeriod(
+    BudgetPeriod period,
+    DateTime anchor,
+  ) {
+    switch (period) {
+      case BudgetPeriod.monthly:
+        final start = DateTime(anchor.year, anchor.month, 1);
+        final end = DateTime(anchor.year, anchor.month + 1, 0, 23, 59, 59);
+        return (start: start, end: end);
+      case BudgetPeriod.weekly:
+        final dayStart = DateTime(anchor.year, anchor.month, anchor.day);
+        final start =
+            dayStart.subtract(Duration(days: dayStart.weekday - DateTime.monday));
+        final endDay = start.add(const Duration(days: 6));
+        final end = DateTime(endDay.year, endDay.month, endDay.day, 23, 59, 59);
+        return (start: start, end: end);
+      case BudgetPeriod.yearly:
+        final start = DateTime(anchor.year, 1, 1);
+        final end = DateTime(anchor.year, 12, 31, 23, 59, 59);
+        return (start: start, end: end);
+    }
+  }
+
+  /// Steps [anchor] backward or forward by one [BudgetPeriod].
+  static DateTime stepBudgetAnchor(
+    BudgetPeriod period,
+    DateTime anchor,
+    int delta,
+  ) {
+    switch (period) {
+      case BudgetPeriod.monthly:
+        return DateTime(anchor.year, anchor.month + delta, 1);
+      case BudgetPeriod.weekly:
+        return anchor.add(Duration(days: 7 * delta));
+      case BudgetPeriod.yearly:
+        return DateTime(anchor.year + delta, anchor.month, 1);
+    }
+  }
+
+  /// Converts stored monthly allocation into the selected [BudgetPeriod] allocation.
+  static double scaleMonthlyBudget(
+    double monthlyAllocation,
+    BudgetPeriod period,
+  ) {
+    if (monthlyAllocation <= 0) return 0.0;
+    return switch (period) {
+      BudgetPeriod.monthly => monthlyAllocation,
+      BudgetPeriod.weekly => (monthlyAllocation * 12 / 52).roundToDouble(),
+      BudgetPeriod.yearly => monthlyAllocation * 12,
+    };
+  }
+
+  /// Converts an allocation edited in [period] back to the stored monthly value.
+  static double toMonthlyBudget(
+    double periodAllocation,
+    BudgetPeriod period,
+  ) {
+    if (periodAllocation <= 0) return 0.0;
+    return switch (period) {
+      BudgetPeriod.monthly => periodAllocation,
+      BudgetPeriod.weekly => (periodAllocation * 52 / 12).roundToDouble(),
+      BudgetPeriod.yearly => periodAllocation / 12,
+    };
+  }
+
+  /// Number of remaining days in [start]..[end] relative to [now] (at least 1).
+  static int remainingDaysInRange(DateTime start, DateTime end, {DateTime? now}) {
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final endDay = DateTime(end.year, end.month, end.day);
+    if (today.isAfter(endDay)) return 1;
+    final startDay = DateTime(start.year, start.month, start.day);
+    final effectiveStart = today.isBefore(startDay) ? startDay : today;
+    return endDay.difference(effectiveStart).inDays + 1;
   }
 }
 
