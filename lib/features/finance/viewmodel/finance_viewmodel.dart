@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
@@ -6,7 +7,124 @@ import '../../../core/database/tables/finance_tables.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 
-/// Budget status for a single expense category in the current month.
+/// Budget period granularity supported by the Budgets screen.
+enum BudgetPeriodType {
+  weekly,
+  monthly,
+  yearly,
+}
+
+/// Active period state for [BudgetsScreen] and [CategoryBudgetDetailsScreen].
+class BudgetPeriodState {
+  const BudgetPeriodState({
+    required this.type,
+    required this.anchorDate,
+  });
+
+  final BudgetPeriodType type;
+  final DateTime anchorDate;
+
+  /// Inclusive start and end timestamps for the selected period.
+  ({DateTime start, DateTime end}) get range {
+    switch (type) {
+      case BudgetPeriodType.weekly:
+        final day = DateTime(anchorDate.year, anchorDate.month, anchorDate.day);
+        // Align to Sunday..Saturday week (or Monday..Sunday). Using Monday..Sunday for clear weekly budgeting:
+        final offset = day.weekday - DateTime.monday;
+        final start = day.subtract(Duration(days: offset));
+        final end = DateTime(
+          start.year,
+          start.month,
+          start.day + 6,
+          23,
+          59,
+          59,
+        );
+        return (start: start, end: end);
+      case BudgetPeriodType.monthly:
+        final start = DateTime(anchorDate.year, anchorDate.month, 1);
+        final end = DateTime(anchorDate.year, anchorDate.month + 1, 0, 23, 59, 59);
+        return (start: start, end: end);
+      case BudgetPeriodType.yearly:
+        final start = DateTime(anchorDate.year, 1, 1);
+        final end = DateTime(anchorDate.year, 12, 31, 23, 59, 59);
+        return (start: start, end: end);
+    }
+  }
+
+  /// Human-readable title for the period navigator bar.
+  String get formattedLabel {
+    final r = range;
+    switch (type) {
+      case BudgetPeriodType.weekly:
+        final startFmt = DateFormat('d MMM').format(r.start);
+        final endFmt = DateFormat('d MMM yyyy').format(r.end);
+        return '$startFmt – $endFmt';
+      case BudgetPeriodType.monthly:
+        return DateFormat('MMMM yyyy').format(anchorDate);
+      case BudgetPeriodType.yearly:
+        return '${anchorDate.year}';
+    }
+  }
+
+  /// Date range subtitle shown under the period selector.
+  String get formattedDateRange {
+    final r = range;
+    return '${DateFormat('d MMM').format(r.start)} – ${DateFormat('d MMM yyyy').format(r.end)}';
+  }
+
+  BudgetPeriodState copyWith({
+    BudgetPeriodType? type,
+    DateTime? anchorDate,
+  }) {
+    return BudgetPeriodState(
+      type: type ?? this.type,
+      anchorDate: anchorDate ?? this.anchorDate,
+    );
+  }
+}
+
+class BudgetPeriodNotifier extends Notifier<BudgetPeriodState> {
+  @override
+  BudgetPeriodState build() {
+    final now = DateTime.now();
+    return BudgetPeriodState(
+      type: BudgetPeriodType.monthly,
+      anchorDate: DateTime(now.year, now.month, now.day),
+    );
+  }
+
+  void setType(BudgetPeriodType type) {
+    state = state.copyWith(type: type);
+  }
+
+  void previousPeriod() {
+    final d = state.anchorDate;
+    final nextDate = switch (state.type) {
+      BudgetPeriodType.weekly => d.subtract(const Duration(days: 7)),
+      BudgetPeriodType.monthly => DateTime(d.year, d.month - 1, 1),
+      BudgetPeriodType.yearly => DateTime(d.year - 1, 1, 1),
+    };
+    state = state.copyWith(anchorDate: nextDate);
+  }
+
+  void nextPeriod() {
+    final d = state.anchorDate;
+    final nextDate = switch (state.type) {
+      BudgetPeriodType.weekly => d.add(const Duration(days: 7)),
+      BudgetPeriodType.monthly => DateTime(d.year, d.month + 1, 1),
+      BudgetPeriodType.yearly => DateTime(d.year + 1, 1, 1),
+    };
+    state = state.copyWith(anchorDate: nextDate);
+  }
+}
+
+final budgetPeriodProvider =
+    NotifierProvider<BudgetPeriodNotifier, BudgetPeriodState>(
+  BudgetPeriodNotifier.new,
+);
+
+/// Budget status for a single active expense category within the chosen period.
 class CategoryBudgetStatus {
   const CategoryBudgetStatus({
     required this.category,
@@ -28,9 +146,7 @@ class CategoryBudgetStatus {
   bool get isOverBudget => allocated > 0 && spent > allocated;
 }
 
-/// Complete category-based monthly budget overview.
-/// Automatically totals all category allocations and compares against
-/// current-month expenses.
+/// Complete category-based budget overview for the selected period.
 class FinanceBudgetOverview {
   const FinanceBudgetOverview({
     required this.categories,
@@ -161,17 +277,6 @@ final financeAllTransactionsProvider =
   return ref.watch(financeRepositoryProvider).watchTransactions();
 });
 
-/// Current month's expenses used for accurate category budget tracking.
-final financeMonthlyExpensesProvider =
-    StreamProvider<List<TransactionWithCategory>>((ref) {
-  final monthRange = FinanceRepository.rangeForPeriod(FinancePeriod.monthly);
-  return ref.watch(financeRepositoryProvider).watchTransactions(
-        type: TransactionType.expense,
-        startDate: monthRange.start,
-        endDate: monthRange.end,
-      );
-});
-
 final financePeriodSummaryProvider = StreamProvider<FinanceSummary>((ref) {
   final filter = ref.watch(financeFilterProvider);
   final range = filter.dateRange;
@@ -185,21 +290,58 @@ final financeAllTimeSummaryProvider = StreamProvider<FinanceSummary>((ref) {
   return ref.watch(financeRepositoryProvider).watchSummary();
 });
 
-/// Category-based monthly budget calculations across all expense categories.
-final financeBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
+/// Returns ONLY unique categories that the user has actually used in a
+/// transaction, created manually, or explicitly allocated a budget to.
+final activeFinanceCategoriesProvider = Provider<List<FinanceCategory>>((ref) {
   final categories = ref.watch(financeCategoriesProvider).value ?? [];
-  final monthExpenses = ref.watch(financeMonthlyExpensesProvider).value ?? [];
+  final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
 
-  final expenseCategories =
-      categories.where((c) => c.type == TransactionType.expense).toList();
+  final usedCatIds = <int>{};
+  for (final row in allTx) {
+    final cid = row.transaction.categoryId;
+    if (cid != null) usedCatIds.add(cid);
+  }
+
+  final seenKeys = <String>{};
+  final result = <FinanceCategory>[];
+  for (final cat in categories) {
+    final isRelevant =
+        !cat.isDefault || cat.budgetAmount > 0 || usedCatIds.contains(cat.id);
+    if (!isRelevant) continue;
+    final key = '${cat.type.name}:${cat.name.trim().toLowerCase()}';
+    if (seenKeys.add(key)) {
+      result.add(cat);
+    }
+  }
+  return result;
+});
+
+/// Category-based budget overview for the currently selected [budgetPeriodProvider]
+/// (Monthly / Weekly / Yearly). Includes only active/selected/created/budgeted
+/// expense categories without duplicating any category.
+final financeBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
+  final activeCategories = ref.watch(activeFinanceCategoriesProvider);
+  final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
+  final period = ref.watch(budgetPeriodProvider);
+  final range = period.range;
+
+  final expenseCategories = activeCategories
+      .where((c) => c.type == TransactionType.expense)
+      .toList();
 
   final spentByCatId = <int, double>{};
   var totalSpent = 0.0;
-  for (final row in monthExpenses) {
-    totalSpent += row.transaction.amount;
-    final cid = row.transaction.categoryId;
+  for (final row in allTx) {
+    final tx = row.transaction;
+    if (tx.type != TransactionType.expense) continue;
+    if (tx.transactionDate.isBefore(range.start) ||
+        tx.transactionDate.isAfter(range.end)) {
+      continue;
+    }
+    totalSpent += tx.amount;
+    final cid = tx.categoryId;
     if (cid != null) {
-      spentByCatId[cid] = (spentByCatId[cid] ?? 0.0) + row.transaction.amount;
+      spentByCatId[cid] = (spentByCatId[cid] ?? 0.0) + tx.amount;
     }
   }
 

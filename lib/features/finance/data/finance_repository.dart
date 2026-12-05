@@ -54,12 +54,23 @@ class FinanceRepository {
     required String name,
     required TransactionType type,
     double budgetAmount = 0.0,
-    int colorValue = 0xFF1D5D9B,
+    int colorValue = 0xFF1B5E58,
     String iconName = 'category',
-  }) {
+  }) async {
+    final trimmed = name.trim();
+    final existing = await _financeDao.getAllCategories();
+    for (final cat in existing) {
+      if (cat.type == type &&
+          cat.name.trim().toLowerCase() == trimmed.toLowerCase()) {
+        if (budgetAmount > 0 && cat.budgetAmount != budgetAmount) {
+          await updateCategoryBudget(cat.id, budgetAmount);
+        }
+        return cat.id;
+      }
+    }
     return _financeDao.insertCategory(
       FinanceCategoriesCompanion.insert(
-        name: name.trim(),
+        name: trimmed,
         type: type,
         budgetAmount: Value(budgetAmount < 0 ? 0.0 : budgetAmount),
         colorValue: Value(colorValue),

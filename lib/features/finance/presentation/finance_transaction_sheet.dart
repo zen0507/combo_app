@@ -18,6 +18,7 @@ Future<void> showTransactionEditorSheet(
   FinanceTransaction? existing,
   TransactionType initialType = TransactionType.expense,
   int? initialCategoryId,
+  DateTime? initialDate,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -31,6 +32,7 @@ Future<void> showTransactionEditorSheet(
       existing: existing,
       initialType: existing?.type ?? initialType,
       initialCategoryId: existing?.categoryId ?? initialCategoryId,
+      initialDate: existing?.transactionDate ?? initialDate,
     ),
   );
 }
@@ -202,11 +204,13 @@ class _TransactionEditorSheet extends ConsumerStatefulWidget {
     this.existing,
     required this.initialType,
     this.initialCategoryId,
+    this.initialDate,
   });
 
   final FinanceTransaction? existing;
   final TransactionType initialType;
   final int? initialCategoryId;
+  final DateTime? initialDate;
 
   @override
   ConsumerState<_TransactionEditorSheet> createState() =>
@@ -230,7 +234,7 @@ class _TransactionEditorSheetState
     super.initState();
     _type = widget.initialType;
     _categoryId = widget.initialCategoryId;
-    _date = widget.existing?.transactionDate ?? DateTime.now();
+    _date = widget.initialDate ?? DateTime.now();
     _titleController =
         TextEditingController(text: widget.existing?.title ?? '');
     _amountController = TextEditingController(
@@ -257,6 +261,8 @@ class _TransactionEditorSheetState
     final categories = (ref.watch(financeCategoriesProvider).value ?? [])
         .where((c) => c.type == _type)
         .toList();
+    final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
+
     final budgetByCatId = {
       for (final b in budgetOverview.categories) b.category.id: b,
     };
@@ -270,9 +276,24 @@ class _TransactionEditorSheetState
       _categoryId = null;
     }
 
+    final selectedCategory = _categoryId == null
+        ? null
+        : categories.where((c) => c.id == _categoryId).firstOrNull;
+
     final headerTitle = widget.existing != null
         ? 'Edit ${_type == TransactionType.income ? 'Income' : 'Expense'}'
         : (_type == TransactionType.income ? 'Add Income' : 'Add Expense');
+
+    // Recently used category IDs for the active type
+    final recentCatIds = <int>[];
+    for (final row in allTx) {
+      if (row.transaction.type == _type &&
+          row.transaction.categoryId != null &&
+          !recentCatIds.contains(row.transaction.categoryId)) {
+        recentCatIds.add(row.transaction.categoryId!);
+        if (recentCatIds.length >= 4) break;
+      }
+    }
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -331,7 +352,7 @@ class _TransactionEditorSheetState
               ),
               const SizedBox(height: 12),
 
-              // Expense / Income minimal segmented switch
+              // Expense / Income switch
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
@@ -371,7 +392,9 @@ class _TransactionEditorSheetState
                 textCapitalization: TextCapitalization.sentences,
                 decoration: _minimalDecoration(
                   labelText: 'Title',
-                  hintText: 'e.g. Groceries or Salary',
+                  hintText: _type == TransactionType.expense
+                      ? 'e.g. Groceries, Bus Ticket'
+                      : 'e.g. Monthly Salary',
                 ),
                 validator: (val) => val == null || val.trim().isEmpty
                     ? 'Enter a title'
@@ -414,38 +437,47 @@ class _TransactionEditorSheetState
               ),
               const SizedBox(height: 12),
 
+              // Searchable Category Picker Field + Quick New Category Button
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<int?>(
-                      isExpanded: true,
-                      initialValue: _categoryId,
-                      decoration: _minimalDecoration(labelText: 'Category'),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('Uncategorized'),
-                        ),
-                        for (final cat in categories)
-                          DropdownMenuItem<int?>(
-                            value: cat.id,
-                            child: Text(
-                              _type == TransactionType.expense &&
-                                      (budgetByCatId[cat.id]?.allocated ?? 0) >
-                                          0
-                                  ? '${cat.name} (${AppFormatters.currency(budgetByCatId[cat.id]!.remaining, symbol: prefs.currencySymbol)} left)'
-                                  : cat.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                    child: InkWell(
+                      key: const Key('tx_category_selector'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _openCategoryPicker(
+                        categories,
+                        recentCatIds,
+                      ),
+                      child: InputDecorator(
+                        decoration: _minimalDecoration(labelText: 'Category'),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                selectedCategory?.name ?? 'Select Category',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: selectedCategory != null
+                                      ? MoneyDesignColors.textPrimary
+                                      : MoneyDesignColors.mutedText,
+                                ),
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: (val) => setState(() => _categoryId = val),
+                            const Icon(
+                              Icons.search,
+                              size: 18,
+                              color: MoneyDesignColors.mutedText,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    height: 48,
+                    height: 46,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: MoneyDesignColors.tealPrimary,
@@ -539,7 +571,7 @@ class _TransactionEditorSheetState
                 maxLines: 2,
                 decoration: _minimalDecoration(
                   labelText: 'Description (optional)',
-                  hintText: 'Add a note or payment reference',
+                  hintText: 'Note or payment method (e.g. UPI, Cash)',
                 ),
               ),
               const SizedBox(height: 16),
@@ -569,6 +601,38 @@ class _TransactionEditorSheetState
         ),
       ),
     );
+  }
+
+  Future<void> _openCategoryPicker(
+    List<FinanceCategory> categories,
+    List<int> recentCatIds,
+  ) async {
+    final chosenId = await showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _CategorySearchPickerSheet(
+        type: _type,
+        categories: categories,
+        recentCategoryIds: recentCatIds,
+        selectedCategoryId: _categoryId,
+        onCreateCustom: (name) => ref.read(financeRepositoryProvider).createCategory(
+              name: name,
+              type: _type,
+              budgetAmount: 0.0,
+              colorValue: _type == TransactionType.income
+                  ? MoneyDesignColors.incomeGreen.toARGB32()
+                  : MoneyDesignColors.tealPrimary.toARGB32(),
+            ),
+      ),
+    );
+    if (chosenId != null && mounted) {
+      setState(() => _categoryId = chosenId == -1 ? null : chosenId);
+    }
   }
 
   InputDecoration _minimalDecoration({
@@ -628,7 +692,6 @@ class _TransactionEditorSheetState
       builder: (_) => _QuickCategoryDialog(type: _type),
     );
     if (name == null || name.isEmpty) return;
-    // Creates the category cleanly with 0.0 budget (no arbitrary budget forced).
     final newId = await ref.read(financeRepositoryProvider).createCategory(
           name: name,
           type: _type,
@@ -673,6 +736,162 @@ class _TransactionEditorSheetState
     if (mounted) {
       Navigator.pop(context);
     }
+  }
+}
+
+class _CategorySearchPickerSheet extends StatefulWidget {
+  const _CategorySearchPickerSheet({
+    required this.type,
+    required this.categories,
+    required this.recentCategoryIds,
+    required this.selectedCategoryId,
+    required this.onCreateCustom,
+  });
+
+  final TransactionType type;
+  final List<FinanceCategory> categories;
+  final List<int> recentCategoryIds;
+  final int? selectedCategoryId;
+  final Future<int> Function(String name) onCreateCustom;
+
+  @override
+  State<_CategorySearchPickerSheet> createState() =>
+      _CategorySearchPickerSheetState();
+}
+
+class _CategorySearchPickerSheetState
+    extends State<_CategorySearchPickerSheet> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _searchController.text.trim().toLowerCase();
+    final filtered = widget.categories
+        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
+        .toList();
+    final exactMatch = widget.categories.any(
+      (c) => c.name.trim().toLowerCase() == q,
+    );
+    final recentCats = widget.recentCategoryIds
+        .map((id) => widget.categories.where((c) => c.id == id).firstOrNull)
+        .whereType<FinanceCategory>()
+        .toList();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.type == TransactionType.expense
+                ? 'Select Expense Category'
+                : 'Select Income Category',
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: MoneyDesignColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search or type new category...',
+              prefixIcon: const Icon(Icons.search, size: 18),
+              isDense: true,
+              filled: true,
+              fillColor: MoneyDesignColors.offWhite,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(
+                  color: MoneyDesignColors.borderGrey,
+                ),
+              ),
+            ),
+          ),
+          if (q.isEmpty && recentCats.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Recently Used',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: MoneyDesignColors.mutedText,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final cat in recentCats)
+                  ActionChip(
+                    label: Text(cat.name),
+                    backgroundColor: MoneyDesignColors.offWhite,
+                    onPressed: () => Navigator.pop(context, cat.id),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 280),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                if (q.isNotEmpty && !exactMatch)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(
+                      Icons.add_circle_outline,
+                      color: MoneyDesignColors.tealPrimary,
+                    ),
+                    title: Text(
+                      'Create "${_searchController.text.trim()}"',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: MoneyDesignColors.tealPrimary,
+                      ),
+                    ),
+                    onTap: () async {
+                      final newId = await widget.onCreateCustom(
+                        _searchController.text.trim(),
+                      );
+                      if (context.mounted) Navigator.pop(context, newId);
+                    },
+                  ),
+                for (final cat in filtered)
+                  ListTile(
+                    dense: true,
+                    title: Text(cat.name),
+                    trailing: widget.selectedCategoryId == cat.id
+                        ? const Icon(
+                            Icons.check,
+                            size: 18,
+                            color: MoneyDesignColors.tealPrimary,
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(context, cat.id),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
