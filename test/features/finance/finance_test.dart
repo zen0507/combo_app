@@ -3,6 +3,7 @@ import 'package:combo_app/core/database/database_provider.dart';
 import 'package:combo_app/core/database/tables/finance_tables.dart';
 import 'package:combo_app/features/finance/data/finance_repository.dart';
 import 'package:combo_app/features/finance/presentation/finance_screen.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,9 +68,22 @@ void main() {
   });
 
   testWidgets(
-      'FinanceScreen computes category-based total budget, allows adding budget categories & transactions',
+      'Minimal FinanceScreen adds transactions, navigates to All Transactions, Budgets, and Category Details',
       (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final categories = await db.financeDao.getAllCategories();
+    final foodCat = categories.firstWhere((c) => c.name == 'Food & Dining');
+    final transportCat = categories.firstWhere((c) => c.name == 'Transport');
+
+    await db.financeDao.insertTransaction(
+      FinanceTransactionsCompanion.insert(
+        title: 'Metro Ticket',
+        amount: 60,
+        type: TransactionType.expense,
+        categoryId: Value(transportCat.id),
+        transactionDate: DateTime.now(),
+      ),
+    );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -83,42 +97,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Main screen shows compact overview, Quick Actions & Recent Transactions — NO budget clutter
     expect(find.text('Money'), findsOneWidget);
-    expect(find.text('Monthly Budget'), findsOneWidget);
-    expect(find.text('By Category'), findsOneWidget);
-    expect(find.text('Category Budgets'), findsOneWidget);
-    // Default 5 expense categories sum to 35,000
-    expect(find.textContaining('35,000'), findsWidgets);
+    expect(find.text('Total Balance'), findsOneWidget);
+    expect(find.text('Recent Transactions'), findsOneWidget);
+    expect(find.text('Monthly Budget Overview'), findsNothing);
+    expect(find.text('Category Budgets'), findsNothing);
 
-    // Add a custom budget category with a 5,000 limit
-    await tester.tap(find.text('Add Budget'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Category Name'),
-      'Entertainment',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Monthly Budget (optional)'),
-      '5000',
-    );
-    await tester.tap(find.text('Add').last);
-    await tester.pumpAndSettle();
-
-    // Calculated total budget automatically rises to 40,000
-    expect(find.textContaining('40,000'), findsWidgets);
-
-    // Toggle to Single Budget mode & verify pill updates
-    await tester.tap(find.text('By Category'));
-    await tester.pumpAndSettle();
-    expect(find.text('Single Budget'), findsOneWidget);
-
-    // Switch back to By Category
-    await tester.tap(find.text('Single Budget'));
-    await tester.pumpAndSettle();
-    expect(find.text('By Category'), findsOneWidget);
-
-    // Add an expense transaction
-    await tester.tap(find.byKey(const Key('money_add_button')));
+    // 1. Add Expense into Food & Dining directly from Main Screen
+    await tester.tap(find.byKey(const Key('money_add_expense_btn')));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -127,20 +114,48 @@ void main() {
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Amount'),
-      '18.50',
+      '240',
     );
+    await tester.tap(find.byType(DropdownButtonFormField<int?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Food & Dining').last);
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.text('Save Transaction'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save Transaction'));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('Coffee Beans'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text('Coffee Beans'), findsOneWidget);
-    expect(find.textContaining('18.50'), findsWidgets);
+    expect(find.textContaining('240.00'), findsWidgets);
+
+    // 2. Navigate via See All -> All Transactions screen
+    await tester.tap(find.text('See All'));
+    await tester.pumpAndSettle();
+    expect(find.text('All Transactions'), findsOneWidget);
+    expect(find.text('Coffee Beans'), findsOneWidget);
+    expect(find.text('Metro Ticket'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    // 3. Navigate via Menu -> Budgets -> Category Budget Details (Food & Dining)
+    await tester.tap(find.byKey(const Key('finance_menu_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Budgets'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Budgets'), findsOneWidget);
+    expect(find.text('Monthly Budget Overview'), findsOneWidget);
+    expect(find.textContaining('35,000'), findsWidgets);
+    expect(find.text(foodCat.name), findsOneWidget);
+
+    // Tap Food & Dining -> only Food & Dining transactions show up
+    await tester.tap(find.text(foodCat.name));
+    await tester.pumpAndSettle();
+    expect(find.text('Food & Dining Transactions'), findsOneWidget);
+    expect(find.text('Coffee Beans'), findsOneWidget);
+    expect(find.text('Metro Ticket'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

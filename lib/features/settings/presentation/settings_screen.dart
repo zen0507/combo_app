@@ -13,7 +13,6 @@ import '../../../core/services/vault_storage_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../finance/data/finance_repository.dart';
-import '../../finance/presentation/finance_budget_sheet.dart';
 import '../../finance/viewmodel/finance_viewmodel.dart';
 import '../../vault/viewmodel/vault_viewmodel.dart';
 import '../viewmodel/settings_viewmodel.dart';
@@ -58,14 +57,13 @@ class SettingsScreen extends ConsumerWidget {
     final hasPinAsync = ref.watch(hasPinConfiguredProvider);
     final biometricAvailableAsync = ref.watch(biometricAvailableProvider);
     final backupsAsync = ref.watch(localBackupsProvider);
-    final budgetOverview = ref.watch(financeBudgetOverviewProvider);
 
     final hasPin = hasPinAsync.value ?? false;
     final biometricSupported = biometricAvailableAsync.value ?? false;
 
     final title = switch (scope) {
       SettingsScope.vault => 'Vault Settings',
-      SettingsScope.money => 'Money & Budget Settings',
+      SettingsScope.money => 'Finance Settings',
       SettingsScope.tasks => 'Tasks Settings',
       SettingsScope.home || SettingsScope.all => 'Settings & Backup',
     };
@@ -104,8 +102,8 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.account_balance_wallet_outlined),
-                    title: const Text('Money & Budget Settings'),
-                    subtitle: const Text('Currency, category vs single budget & period'),
+                    title: const Text('Finance Settings'),
+                    subtitle: const Text('Currency symbol & default summary period'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => openScopedSettings(context, SettingsScope.money),
                   ),
@@ -161,8 +159,8 @@ class SettingsScreen extends ConsumerWidget {
 
           if (showMoney) ...[
             const SectionHeader(
-              title: 'Money & Budget Preferences',
-              subtitle: 'Currency, budget mode, and category allocations',
+              title: 'Finance Preferences',
+              subtitle: 'Currency and default overview period',
             ),
             const SizedBox(height: 8),
             AppCard(
@@ -192,62 +190,6 @@ class SettingsScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.pie_chart_outline),
-                    title: const Text('Budget Calculation Mode'),
-                    trailing: DropdownButton<BudgetMode>(
-                      value: prefs.budgetMode,
-                      underline: const SizedBox.shrink(),
-                      onChanged: (mode) {
-                        if (mode != null) {
-                          repo.setBudgetMode(
-                            mode == BudgetMode.singleOverall
-                                ? 'single'
-                                : 'category',
-                          );
-                        }
-                      },
-                      items: const [
-                        DropdownMenuItem(
-                          value: BudgetMode.categoryDivided,
-                          child: Text('By Categories'),
-                        ),
-                        DropdownMenuItem(
-                          value: BudgetMode.singleOverall,
-                          child: Text('Single Budget'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  if (prefs.budgetMode == BudgetMode.categoryDivided)
-                    ListTile(
-                      leading: const Icon(Icons.category_outlined),
-                      title: const Text('Manage Category Budgets'),
-                      subtitle: Text(
-                        'Calculated total: ${AppFormatters.currency(budgetOverview.totalCategoryAllocated, symbol: prefs.currencySymbol)}',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => showBudgetPlannerSheet(context),
-                    )
-                  else
-                    ListTile(
-                      leading: const Icon(Icons.savings_outlined),
-                      title: const Text('Single Monthly Budget Limit'),
-                      subtitle: Text(
-                        AppFormatters.currency(
-                          prefs.monthlyBudget,
-                          symbol: prefs.currencySymbol,
-                        ),
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _editMonthlyBudget(
-                        context,
-                        ref,
-                        prefs.monthlyBudget,
-                      ),
-                    ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.date_range_outlined),
@@ -663,20 +605,6 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _editMonthlyBudget(
-    BuildContext context,
-    WidgetRef ref,
-    double current,
-  ) async {
-    final value = await showDialog<double>(
-      context: context,
-      builder: (_) => _SettingsBudgetDialog(initialBudget: current),
-    );
-    if (value != null && value > 0) {
-      await ref.read(settingsRepositoryProvider).setMonthlyBudget(value);
-    }
-  }
-
   Future<void> _handleCreateBackup(
     BuildContext context,
     WidgetRef ref, {
@@ -790,56 +718,6 @@ class SettingsScreen extends ConsumerWidget {
         );
       }
     }
-  }
-}
-
-class _SettingsBudgetDialog extends StatefulWidget {
-  const _SettingsBudgetDialog({required this.initialBudget});
-  final double initialBudget;
-
-  @override
-  State<_SettingsBudgetDialog> createState() => _SettingsBudgetDialogState();
-}
-
-class _SettingsBudgetDialogState extends State<_SettingsBudgetDialog> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(
-      text: widget.initialBudget.toStringAsFixed(0),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Monthly Budget Limit'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(labelText: 'Monthly Limit'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () =>
-              Navigator.pop(context, double.tryParse(_controller.text.trim())),
-          child: const Text('Save'),
-        ),
-      ],
-    );
   }
 }
 

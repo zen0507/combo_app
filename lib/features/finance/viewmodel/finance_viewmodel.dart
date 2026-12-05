@@ -6,7 +6,7 @@ import '../../../core/database/tables/finance_tables.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 
-/// Budget status for a single expense category.
+/// Budget status for a single expense category in the current month.
 class CategoryBudgetStatus {
   const CategoryBudgetStatus({
     required this.category,
@@ -28,38 +28,34 @@ class CategoryBudgetStatus {
   bool get isOverBudget => allocated > 0 && spent > allocated;
 }
 
-/// Complete budget calculation across category budgets or single overall limit.
+/// Complete category-based monthly budget overview.
+/// Automatically totals all category allocations and compares against
+/// current-month expenses.
 class FinanceBudgetOverview {
   const FinanceBudgetOverview({
-    required this.mode,
     required this.categories,
     required this.totalCategoryAllocated,
-    required this.singleOverallLimit,
     required this.totalSpent,
   });
 
-  final BudgetMode mode;
   final List<CategoryBudgetStatus> categories;
   final double totalCategoryAllocated;
-  final double singleOverallLimit;
   final double totalSpent;
 
-  double get effectiveTotalBudget => mode == BudgetMode.categoryDivided
-      ? totalCategoryAllocated
-      : singleOverallLimit;
+  double get effectiveTotalBudget => totalCategoryAllocated;
 
-  double get remaining => effectiveTotalBudget - totalSpent;
+  double get remaining => totalCategoryAllocated - totalSpent;
 
   double get progress {
-    if (effectiveTotalBudget <= 0) return 0.0;
-    return (totalSpent / effectiveTotalBudget).clamp(0.0, 1.0);
+    if (totalCategoryAllocated <= 0) return 0.0;
+    return (totalSpent / totalCategoryAllocated).clamp(0.0, 1.0);
   }
 
   bool get isOverBudget =>
-      effectiveTotalBudget > 0 && totalSpent > effectiveTotalBudget;
+      totalCategoryAllocated > 0 && totalSpent > totalCategoryAllocated;
 }
 
-/// Filter state for Finance Management.
+/// Filter state for Finance Management overview & reports.
 class FinanceFilterState {
   const FinanceFilterState({
     this.period = FinancePeriod.monthly,
@@ -159,6 +155,23 @@ final financeTransactionsProvider =
       );
 });
 
+/// Unfiltered stream of all recorded transactions across all dates.
+final financeAllTransactionsProvider =
+    StreamProvider<List<TransactionWithCategory>>((ref) {
+  return ref.watch(financeRepositoryProvider).watchTransactions();
+});
+
+/// Current month's expenses used for accurate category budget tracking.
+final financeMonthlyExpensesProvider =
+    StreamProvider<List<TransactionWithCategory>>((ref) {
+  final monthRange = FinanceRepository.rangeForPeriod(FinancePeriod.monthly);
+  return ref.watch(financeRepositoryProvider).watchTransactions(
+        type: TransactionType.expense,
+        startDate: monthRange.start,
+        endDate: monthRange.end,
+      );
+});
+
 final financePeriodSummaryProvider = StreamProvider<FinanceSummary>((ref) {
   final filter = ref.watch(financeFilterProvider);
   final range = filter.dateRange;
@@ -172,23 +185,21 @@ final financeAllTimeSummaryProvider = StreamProvider<FinanceSummary>((ref) {
   return ref.watch(financeRepositoryProvider).watchSummary();
 });
 
+/// Category-based monthly budget calculations across all expense categories.
 final financeBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
-  final prefs = ref.watch(appPreferencesProvider);
   final categories = ref.watch(financeCategoriesProvider).value ?? [];
-  final transactions = ref.watch(financeTransactionsProvider).value ?? [];
+  final monthExpenses = ref.watch(financeMonthlyExpensesProvider).value ?? [];
 
   final expenseCategories =
       categories.where((c) => c.type == TransactionType.expense).toList();
 
   final spentByCatId = <int, double>{};
   var totalSpent = 0.0;
-  for (final row in transactions) {
-    if (row.transaction.type == TransactionType.expense) {
-      totalSpent += row.transaction.amount;
-      final cid = row.transaction.categoryId;
-      if (cid != null) {
-        spentByCatId[cid] = (spentByCatId[cid] ?? 0.0) + row.transaction.amount;
-      }
+  for (final row in monthExpenses) {
+    totalSpent += row.transaction.amount;
+    final cid = row.transaction.categoryId;
+    if (cid != null) {
+      spentByCatId[cid] = (spentByCatId[cid] ?? 0.0) + row.transaction.amount;
     }
   }
 
@@ -206,10 +217,8 @@ final financeBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
   }
 
   return FinanceBudgetOverview(
-    mode: prefs.budgetMode,
     categories: statuses,
     totalCategoryAllocated: totalAllocated,
-    singleOverallLimit: prefs.monthlyBudget,
     totalSpent: totalSpent,
   );
 });

@@ -7,7 +7,6 @@ import 'package:combo_app/core/database/tables/vault_tables.dart';
 import 'package:combo_app/core/services/backup_service.dart';
 import 'package:combo_app/core/services/encryption_service.dart';
 import 'package:combo_app/core/services/security_service.dart';
-import 'package:combo_app/features/finance/presentation/finance_screen.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -139,30 +138,46 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // 3. Money (Curved teal header + Total Balance + Monthly Budget + Category Budgets + Statistics)
+    // 3. Money (Minimal Overview + Quick Actions + All Transactions + Budgets + Category Details + Reports + Settings)
     await tester.tap(find.text('Money'));
     await tester.pumpAndSettle();
-    expect(find.text('Monthly Budget'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.bar_chart_rounded));
+    expect(find.text('Total Balance'), findsOneWidget);
+    expect(find.text('Recent Transactions'), findsOneWidget);
+
+    await tester.tap(find.text('See All'));
     await tester.pumpAndSettle();
-    expect(find.text('Statistics'), findsOneWidget);
-    expect(find.text('Top Spending'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.chevron_left));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Money Settings'));
-    await tester.pumpAndSettle();
-    expect(find.text('Money & Budget Settings'), findsOneWidget);
+    expect(find.text('All Transactions'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Transactions History'),
-      150,
-      scrollable: find.descendant(
-        of: find.byType(FinanceScreen),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
-    expect(find.text('Transactions History'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('finance_menu_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Budgets'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly Budget Overview'), findsOneWidget);
+    await tester.tap(find.text('Food & Dining'));
+    await tester.pumpAndSettle();
+    expect(find.text('Food & Dining Transactions'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('finance_menu_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Financial Reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('Financial Reports'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('finance_menu_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finance Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finance Settings'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
     // 4. Tasks (Purple Dashboard -> Add Project -> Add Task -> Today's Tasks -> Back)
     await tester.tap(find.text('Tasks'));

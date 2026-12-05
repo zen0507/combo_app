@@ -161,8 +161,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Money & Budget Settings'), findsOneWidget);
-    expect(find.text('Budget Calculation Mode'), findsOneWidget);
+    expect(find.text('Finance Settings'), findsOneWidget);
+    expect(find.text('Currency Symbol'), findsOneWidget);
     expect(find.text('Lock Personal Vault'), findsNothing);
     expect(find.text('Task Reminder Alerts'), findsNothing);
 

@@ -6,21 +6,23 @@ import '../../../core/database/tables/finance_tables.dart';
 import '../../../core/utils/formatters.dart';
 import '../data/finance_repository.dart';
 
-/// Shared exact palette from the reference Finance UI images.
+/// Shared minimal palette for the Finance / Money module.
 class MoneyDesignColors {
   MoneyDesignColors._();
 
-  static const Color tealTop = Color(0xFF429690);
-  static const Color tealBottom = Color(0xFF2A7C76);
-  static const Color tealPrimary = Color(0xFF2F7E79);
-  static const Color tealCard = Color(0xFF2A7C76);
-  static const Color background = Color(0xFFFFFFFF);
-  static const Color tileBg = Color(0xFFF0F6F5);
-  static const Color softRowBg = Color(0xFFFBFBFB);
-  static const Color incomeGreen = Color(0xFF25A969);
-  static const Color expenseRed = Color(0xFFF95B51);
-  static const Color borderGrey = Color(0xFFDDE3E2);
-  static const Color mutedText = Color(0xFF666666);
+  static const Color tealTop = Color(0xFF1F6B64);
+  static const Color tealBottom = Color(0xFF185650);
+  static const Color tealPrimary = Color(0xFF1B5E58);
+  static const Color tealCard = Color(0xFF1B5E58);
+  static const Color background = Color(0xFFF7F9F9);
+  static const Color offWhite = Color(0xFFF7F9F9);
+  static const Color tileBg = Color(0xFFF0F4F3);
+  static const Color softRowBg = Color(0xFFFFFFFF);
+  static const Color textPrimary = Color(0xFF1A2221);
+  static const Color incomeGreen = Color(0xFF1D7A4C);
+  static const Color expenseRed = Color(0xFFC64545);
+  static const Color borderGrey = Color(0xFFE1E7E6);
+  static const Color mutedText = Color(0xFF64706F);
 }
 
 /// Statistics view matching Image 3:
@@ -97,11 +99,11 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
         ),
         centerTitle: true,
         title: const Text(
-          'Statistics',
+          'Financial Reports',
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF222222),
+            fontWeight: FontWeight.w700,
+            color: MoneyDesignColors.textPrimary,
           ),
         ),
         actions: [
