@@ -19,6 +19,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/combo_top_bar.dart';
 import '../../finance/data/finance_repository.dart';
+import '../../finance/presentation/home_financial_calendar_card.dart';
 import '../../finance/viewmodel/finance_viewmodel.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../../tasks/data/task_repository.dart';
@@ -53,6 +54,8 @@ class DashboardScreen extends ConsumerWidget {
           const _HomeTasksCard(),
           const SizedBox(height: 16),
           const _HomeQuickVaultCard(),
+          const SizedBox(height: 16),
+          const HomeFinancialCalendarCard(),
         ],
       ),
     );

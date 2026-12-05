@@ -118,11 +118,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Home
+    // 1. Home (+ Financial Calendar below existing modules)
     expect(find.text('Abacus'), findsOneWidget);
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('Monthly budget'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Financial Calendar'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Financial Calendar'), findsOneWidget);
 
     // 2. Vault (Local storage + category pills + feed + capture bar)
     await tester.tap(find.text('Vault'));
@@ -154,10 +160,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Budgets'));
     await tester.pumpAndSettle();
-    expect(find.text('Monthly Budget Overview'), findsOneWidget);
-    await tester.tap(find.text('Food & Dining'));
+    expect(find.text('Budget Overview'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('budgets_add_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Food & Dining Transactions'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Budget Amount'),
+      '5000',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Food & Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.text('Food & Groceries Transactions'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back'));
