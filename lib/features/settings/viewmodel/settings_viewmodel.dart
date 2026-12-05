@@ -106,6 +106,9 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SettingsRepository(ref.watch(settingsDaoProvider)),
 );
 
+/// Synchronous bootstrap preferences loaded before [runApp] to prevent theme flash.
+final initialPreferencesProvider = Provider<AppPreferencesState?>((ref) => null);
+
 final appPreferencesStreamProvider = StreamProvider<AppPreferencesState>((ref) {
   return ref
       .watch(settingsRepositoryProvider)
@@ -114,7 +117,9 @@ final appPreferencesStreamProvider = StreamProvider<AppPreferencesState>((ref) {
 });
 
 final appPreferencesProvider = Provider<AppPreferencesState>((ref) {
-  return ref
-      .watch(appPreferencesStreamProvider)
-      .maybeWhen(data: (v) => v, orElse: () => const AppPreferencesState());
+  final preloaded = ref.watch(initialPreferencesProvider);
+  return ref.watch(appPreferencesStreamProvider).maybeWhen(
+        data: (v) => v,
+        orElse: () => preloaded ?? const AppPreferencesState(),
+      );
 });

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Reusable surface card with consistent padding, border radius, and tap behavior.
+import '../theme/app_theme.dart';
+
+/// Reusable surface card with consistent padding, medium border radius, and tap behavior.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.onTap,
     this.color,
   });
@@ -21,6 +23,7 @@ class AppCard extends StatelessWidget {
       color: color,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: onTap,
         child: Padding(
           padding: padding,
@@ -48,7 +51,7 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
+    final t = context.tokens;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -59,7 +62,9 @@ class SectionHeader extends StatelessWidget {
               Text(
                 title,
                 style: textTheme.titleMedium?.copyWith(
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
+                  color: t.textPrimary,
                 ),
               ),
               if (subtitle != null) ...[
@@ -67,7 +72,7 @@ class SectionHeader extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                    color: t.textSecondary,
                   ),
                 ),
               ],
@@ -99,48 +104,50 @@ class EmptyStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+                color: t.selected,
                 shape: BoxShape.circle,
+                border: Border.all(color: t.border),
               ),
               child: Icon(
                 icon,
-                size: 38,
-                color: colorScheme.primary,
+                size: 34,
+                color: t.primary,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: textTheme.titleMedium?.copyWith(
+              style: textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
+                color: t.textPrimary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               message,
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+                color: t.textSecondary,
               ),
             ),
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton.icon(
                 onPressed: onAction,
-                icon: const Icon(Icons.add),
+                icon: const Icon(Icons.add_rounded, size: 18),
                 label: Text(actionLabel!),
               ),
             ],
@@ -162,7 +169,7 @@ Future<bool> showConfirmDialog(
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) {
-      final colorScheme = Theme.of(ctx).colorScheme;
+      final t = ctx.tokens;
       return AlertDialog(
         title: Text(title),
         content: Text(message),
@@ -174,8 +181,8 @@ Future<bool> showConfirmDialog(
           FilledButton(
             style: isDestructive
                 ? FilledButton.styleFrom(
-                    backgroundColor: colorScheme.error,
-                    foregroundColor: colorScheme.onError,
+                    backgroundColor: t.expense,
+                    foregroundColor: Theme.of(ctx).colorScheme.onError,
                   )
                 : null,
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -210,11 +217,11 @@ class SearchInputBar extends StatelessWidget {
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hintText,
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(Icons.search_rounded),
         suffixIcon: controller.text.isNotEmpty
             ? IconButton(
                 tooltip: 'Clear search',
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close_rounded),
                 onPressed: () {
                   controller.clear();
                   onChanged('');

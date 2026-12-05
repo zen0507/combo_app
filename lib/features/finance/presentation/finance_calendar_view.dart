@@ -5,20 +5,16 @@ import 'package:intl/intl.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
-import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
 /// Monthly Financial Calendar integrated inside the Money screen:
-/// - 7-column Sunday-to-Saturday grid
-/// - Previous / next month navigation bar (`< 01-Dec-2026 -> 31-Dec-2026 >`)
-/// - Shows real daily income/expense amounts on dates with transactions (empty otherwise)
-/// - Tapping any date shows daily Income, Expense, Balance & transaction list
-/// - Sticky bottom monthly totals bar (`Total Income | Total Expense | Balance`)
+/// Styled with Charcoal + Champagne design tokens across Light & Dark themes.
 class FinanceCalendarView extends ConsumerStatefulWidget {
   const FinanceCalendarView({super.key});
 
@@ -41,6 +37,7 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final prefs = ref.watch(appPreferencesProvider);
     final symbol = prefs.currencySymbol;
     final allRows = ref.watch(financeAllTransactionsProvider).value ?? [];
@@ -88,10 +85,13 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
 
     return Column(
       children: [
-        // Dark-teal month navigation strip
+        // Month navigation bar
         Container(
-          color: MoneyDesignColors.tealPrimary,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          color: t.surfaceSecondary,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 4,
+          ),
           child: Row(
             children: [
               IconButton(
@@ -106,7 +106,7 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
                     1,
                   );
                 }),
-                icon: const Icon(Icons.chevron_left, color: Colors.white),
+                icon: Icon(Icons.chevron_left_rounded, color: t.textPrimary),
               ),
               Expanded(
                 child: Text(
@@ -114,10 +114,10 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
@@ -133,7 +133,7 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
                     1,
                   );
                 }),
-                icon: const Icon(Icons.chevron_right, color: Colors.white),
+                icon: Icon(Icons.chevron_right_rounded, color: t.textPrimary),
               ),
             ],
           ),
@@ -141,7 +141,7 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
 
         // Weekday headers (Sun - Sat)
         Container(
-          color: Colors.white,
+          color: t.surface,
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
           child: const Row(
             children: [
@@ -155,12 +155,12 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
             ],
           ),
         ),
-        const Divider(height: 1, color: MoneyDesignColors.borderGrey),
+        Divider(height: 1, color: t.border),
 
         // Scrollable calendar grid + Selected Day summary
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -174,278 +174,276 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 7,
-                      mainAxisSpacing: 3,
-                      crossAxisSpacing: 3,
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 4,
                       mainAxisExtent: 58,
                     ),
-                  itemBuilder: (context, index) {
-                    final dayNumber = index - leadingEmpty + 1;
-                    if (dayNumber < 1 || dayNumber > daysInMonth) {
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: MoneyDesignColors.borderGrey
-                                .withValues(alpha: 0.6),
+                    itemBuilder: (context, index) {
+                      final dayNumber = index - leadingEmpty + 1;
+                      if (dayNumber < 1 || dayNumber > daysInMonth) {
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: t.surface.withValues(alpha: 0.45),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.small),
+                            border: Border.all(
+                              color: t.border.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        );
+                      }
+
+                      final date = DateTime(
+                        _visibleMonth.year,
+                        _visibleMonth.month,
+                        dayNumber,
+                      );
+                      final isToday = date == todayKey;
+                      final isSelected = date == _selectedDate;
+                      final sums = dailyTotals[date];
+                      final income = sums?.income ?? 0.0;
+                      final expense = sums?.expense ?? 0.0;
+
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(AppRadius.small),
+                        onTap: () => setState(() => _selectedDate = date),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected ? t.selected : t.surface,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.small),
+                            border: Border.all(
+                              color: isSelected
+                                  ? t.accent
+                                  : (isToday
+                                      ? t.primary.withValues(alpha: 0.65)
+                                      : t.border),
+                              width: isSelected ? 1.4 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '$dayNumber',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isToday || isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? t.textPrimary
+                                      : (isToday ? t.accent : t.textPrimary),
+                                ),
+                              ),
+                              if (income > 0 || expense > 0)
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (income > 0)
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '+${_compactNumber(income)}',
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: t.income,
+                                          ),
+                                        ),
+                                      ),
+                                    if (expense > 0)
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          _compactNumber(expense),
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: t.expense,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              else
+                                const SizedBox.shrink(),
+                            ],
                           ),
                         ),
                       );
-                    }
-
-                    final date = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month,
-                      dayNumber,
-                    );
-                    final isToday = date == todayKey;
-                    final isSelected = date == _selectedDate;
-                    final sums = dailyTotals[date];
-                    final income = sums?.income ?? 0.0;
-                    final expense = sums?.expense ?? 0.0;
-
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(5),
-                      onTap: () => setState(() => _selectedDate = date),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? MoneyDesignColors.tileBg
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(
-                            color: isSelected
-                                ? MoneyDesignColors.tealPrimary
-                                : (isToday
-                                    ? MoneyDesignColors.tealPrimary
-                                        .withValues(alpha: 0.5)
-                                    : MoneyDesignColors.borderGrey),
-                            width: isSelected ? 1.4 : 1,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '$dayNumber',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isToday || isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: isToday || isSelected
-                                    ? MoneyDesignColors.tealPrimary
-                                    : MoneyDesignColors.textPrimary,
-                              ),
-                            ),
-                            if (income > 0 || expense > 0)
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (income > 0)
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        '+${_compactNumber(income)}',
-                                        maxLines: 1,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: MoneyDesignColors.incomeGreen,
-                                        ),
-                                      ),
-                                    ),
-                                  if (expense > 0)
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        _compactNumber(expense),
-                                        maxLines: 1,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: MoneyDesignColors.expenseRed,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              )
-                            else
-                              const SizedBox.shrink(),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              // Selected Date Transactions & Totals
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: MoneyDesignColors.borderGrey),
+                    },
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              DateFormat('EEE, d MMM yyyy')
-                                  .format(_selectedDate),
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                color: MoneyDesignColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              foregroundColor: MoneyDesignColors.tealPrimary,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            onPressed: () => showTransactionEditorSheet(
-                              context,
-                              initialType: TransactionType.expense,
-                              initialDate: _selectedDate,
-                            ),
-                            icon: const Icon(Icons.add, size: 16),
-                            label: const Text('Add'),
-                          ),
-                        ],
-                      ),
-                      if (selectedRows.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 10),
-                          child: Text(
-                            'No transactions on this date.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: MoneyDesignColors.mutedText,
-                            ),
-                          ),
-                        )
-                      else ...[
-                        const SizedBox(height: 6),
+                ),
+
+                // Selected Date Transactions & Totals
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      border: Border.all(color: t.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Row(
                           children: [
                             Expanded(
-                              child: _DayStat(
-                                label: 'Income',
-                                value: AppFormatters.currency(
-                                  selectedDaySums.income,
-                                  symbol: symbol,
+                              child: Text(
+                                DateFormat('EEE, d MMM yyyy')
+                                    .format(_selectedDate),
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: t.textPrimary,
                                 ),
-                                color: MoneyDesignColors.incomeGreen,
                               ),
                             ),
-                            Expanded(
-                              child: _DayStat(
-                                label: 'Expense',
-                                value: AppFormatters.currency(
-                                  selectedDaySums.expense,
-                                  symbol: symbol,
-                                ),
-                                color: MoneyDesignColors.expenseRed,
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
                               ),
-                            ),
-                            Expanded(
-                              child: _DayStat(
-                                label: 'Balance',
-                                value: AppFormatters.currency(
-                                  selectedBalance,
-                                  symbol: symbol,
-                                ),
-                                color: selectedBalance >= 0
-                                    ? MoneyDesignColors.incomeGreen
-                                    : MoneyDesignColors.expenseRed,
+                              onPressed: () => showTransactionEditorSheet(
+                                context,
+                                initialType: TransactionType.expense,
+                                initialDate: _selectedDate,
                               ),
+                              icon: const Icon(Icons.add_rounded, size: 16),
+                              label: const Text('Add'),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                        const Divider(
-                          height: 1,
-                          color: MoneyDesignColors.borderGrey,
-                        ),
-                        for (var i = 0; i < selectedRows.length; i++) ...[
-                          InkWell(
-                            onTap: () => showTransactionDetailsSheet(
-                              context,
-                              row: selectedRows[i],
-                              currencySymbol: symbol,
-                              onDelete: () => _confirmDelete(
-                                selectedRows[i].transaction,
+                        if (selectedRows.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Text(
+                              'No transactions on this date.',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: t.textSecondary,
                               ),
                             ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          selectedRows[i].transaction.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
-                                            color:
-                                                MoneyDesignColors.textPrimary,
-                                          ),
-                                        ),
-                                        Text(
-                                          selectedRows[i].category?.name ??
-                                              'Uncategorized',
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            color: MoneyDesignColors.mutedText,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                          )
+                        else ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _DayStat(
+                                  label: 'Income',
+                                  value: AppFormatters.currency(
+                                    selectedDaySums.income,
+                                    symbol: symbol,
                                   ),
-                                  Text(
-                                    '${selectedRows[i].transaction.type == TransactionType.income ? '+' : '-'} ${AppFormatters.currency(selectedRows[i].transaction.amount, symbol: symbol)}',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: selectedRows[i].transaction.type ==
-                                              TransactionType.income
-                                          ? MoneyDesignColors.incomeGreen
-                                          : MoneyDesignColors.expenseRed,
-                                    ),
-                                  ),
-                                ],
+                                  color: t.income,
+                                ),
                               ),
-                            ),
+                              Expanded(
+                                child: _DayStat(
+                                  label: 'Expense',
+                                  value: AppFormatters.currency(
+                                    selectedDaySums.expense,
+                                    symbol: symbol,
+                                  ),
+                                  color: t.expense,
+                                ),
+                              ),
+                              Expanded(
+                                child: _DayStat(
+                                  label: 'Balance',
+                                  value: AppFormatters.currency(
+                                    selectedBalance,
+                                    symbol: symbol,
+                                  ),
+                                  color: selectedBalance >= 0
+                                      ? t.income
+                                      : t.expense,
+                                ),
+                              ),
+                            ],
                           ),
-                          if (i < selectedRows.length - 1)
-                            const Divider(
-                              height: 1,
-                              color: MoneyDesignColors.borderGrey,
+                          const SizedBox(height: 10),
+                          Divider(height: 1, color: t.border),
+                          for (var i = 0; i < selectedRows.length; i++) ...[
+                            InkWell(
+                              onTap: () => showTransactionDetailsSheet(
+                                context,
+                                row: selectedRows[i],
+                                currencySymbol: symbol,
+                                onDelete: () => _confirmDelete(
+                                  selectedRows[i].transaction,
+                                ),
+                              ),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 9),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            selectedRows[i].transaction.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: t.textPrimary,
+                                            ),
+                                          ),
+                                          Text(
+                                            selectedRows[i].category?.name ??
+                                                'Uncategorized',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: t.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      '${selectedRows[i].transaction.type == TransactionType.income ? '+' : '-'} ${AppFormatters.currency(selectedRows[i].transaction.amount, symbol: symbol)}',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: selectedRows[i]
+                                                    .transaction
+                                                    .type ==
+                                                TransactionType.income
+                                            ? t.income
+                                            : t.expense,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
+                            if (i < selectedRows.length - 1)
+                              Divider(height: 1, color: t.border),
+                          ],
                         ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
               ],
             ),
           ),
@@ -484,10 +482,10 @@ class _WeekdayLabel extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: MoneyDesignColors.textPrimary,
+          color: context.tokens.textSecondary,
         ),
       ),
     );
@@ -512,9 +510,9 @@ class _DayStat extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 11,
-            color: MoneyDesignColors.mutedText,
+          style: TextStyle(
+            fontSize: 11.5,
+            color: context.tokens.textSecondary,
           ),
         ),
         FittedBox(
@@ -523,7 +521,7 @@ class _DayStat extends StatelessWidget {
           child: Text(
             value,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: color,
             ),

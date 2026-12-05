@@ -4,24 +4,25 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
 import 'category_budget_details_screen.dart';
-import 'finance_charts.dart';
 
-/// Dedicated Budgets Screen accessible from the Finance Menu:
+/// Dedicated Budgets Screen styled with Charcoal + Champagne tokens:
 /// - MONTHLY / WEEKLY / YEARLY period tabs with `< date range >` navigation
 /// - Independent period-specific budget allocations stored per month/week/year
-/// - Inline period budget summary (Allocated, Spent, Remaining) — no fixed bottom footer
+/// - Inline period budget summary (Allocated, Total Spent, Remaining) — no fixed bottom footer
 /// - Clean empty state with quick Add action when a period has no budgets
 class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
     final prefs = ref.watch(appPreferencesProvider);
     final periodState = ref.watch(budgetPeriodProvider);
     final periodNotifier = ref.read(budgetPeriodProvider.notifier);
@@ -32,17 +33,17 @@ class BudgetsScreen extends ConsumerWidget {
         '${DateFormat('dd-MMM-yyyy').format(overview.start)} -> ${DateFormat('dd-MMM-yyyy').format(overview.end)}';
 
     return Scaffold(
-      backgroundColor: MoneyDesignColors.offWhite,
+      backgroundColor: t.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Budgets',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: MoneyDesignColors.textPrimary,
+            color: t.textPrimary,
           ),
         ),
         actions: [
@@ -55,9 +56,9 @@ class BudgetsScreen extends ConsumerWidget {
               period: overview.period,
               anchorDate: periodState.anchorDate,
             ),
-            icon: const Icon(
-              Icons.add,
-              color: MoneyDesignColors.tealPrimary,
+            icon: Icon(
+              Icons.add_rounded,
+              color: t.primary,
             ),
           ),
         ],
@@ -67,7 +68,7 @@ class BudgetsScreen extends ConsumerWidget {
             children: [
               // MONTHLY / WEEKLY / YEARLY selector tabs
               Container(
-                color: Colors.white,
+                color: t.surface,
                 child: Row(
                   children: [
                     _PeriodTabButton(
@@ -91,10 +92,13 @@ class BudgetsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              // Dark-teal date range navigation strip
+              // Neutral date range navigation bar
               Container(
-                color: MoneyDesignColors.tealPrimary,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                color: t.surfaceSecondary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 3,
+                ),
                 child: Row(
                   children: [
                     IconButton(
@@ -102,8 +106,10 @@ class BudgetsScreen extends ConsumerWidget {
                       tooltip: 'Previous Period',
                       visualDensity: VisualDensity.compact,
                       onPressed: () => periodNotifier.stepPeriod(-1),
-                      icon:
-                          const Icon(Icons.chevron_left, color: Colors.white),
+                      icon: Icon(
+                        Icons.chevron_left_rounded,
+                        color: t.textPrimary,
+                      ),
                     ),
                     Expanded(
                       child: Text(
@@ -111,10 +117,10 @@ class BudgetsScreen extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: t.textPrimary,
                         ),
                       ),
                     ),
@@ -123,8 +129,10 @@ class BudgetsScreen extends ConsumerWidget {
                       tooltip: 'Next Period',
                       visualDensity: VisualDensity.compact,
                       onPressed: () => periodNotifier.stepPeriod(1),
-                      icon:
-                          const Icon(Icons.chevron_right, color: Colors.white),
+                      icon: Icon(
+                        Icons.chevron_right_rounded,
+                        color: t.textPrimary,
+                      ),
                     ),
                   ],
                 ),
@@ -136,7 +144,7 @@ class BudgetsScreen extends ConsumerWidget {
       body: overview.categories.isEmpty
           ? Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: EmptyStateView(
                   icon: Icons.pie_chart_outline,
                   title: 'No Budgets Set for This Period',
@@ -153,9 +161,14 @@ class BudgetsScreen extends ConsumerWidget {
               ),
             )
           : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
               itemCount: overview.categories.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return _PeriodBudgetSummaryCard(
@@ -233,13 +246,14 @@ class _PeriodBudgetSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final isOver = overview.isOverBudget;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: MoneyDesignColors.borderGrey),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: t.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,14 +267,10 @@ class _PeriodBudgetSummaryCard extends StatelessWidget {
                     overview.totalCategoryAllocated,
                     symbol: currencySymbol,
                   ),
-                  color: MoneyDesignColors.tealPrimary,
+                  color: t.textPrimary,
                 ),
               ),
-              Container(
-                width: 1,
-                height: 28,
-                color: MoneyDesignColors.borderGrey,
-              ),
+              Container(width: 1, height: 28, color: t.border),
               Expanded(
                 child: _SummaryMetric(
                   label: 'Total Spent',
@@ -268,14 +278,10 @@ class _PeriodBudgetSummaryCard extends StatelessWidget {
                     overview.totalSpent,
                     symbol: currencySymbol,
                   ),
-                  color: MoneyDesignColors.expenseRed,
+                  color: t.expense,
                 ),
               ),
-              Container(
-                width: 1,
-                height: 28,
-                color: MoneyDesignColors.borderGrey,
-              ),
+              Container(width: 1, height: 28, color: t.border),
               Expanded(
                 child: _SummaryMetric(
                   label: isOver ? 'Over' : 'Remaining',
@@ -283,24 +289,20 @@ class _PeriodBudgetSummaryCard extends StatelessWidget {
                     isOver ? -overview.remaining : overview.remaining,
                     symbol: currencySymbol,
                   ),
-                  color: isOver
-                      ? MoneyDesignColors.expenseRed
-                      : MoneyDesignColors.incomeGreen,
+                  color: isOver ? t.expense : t.income,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.md),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: overview.progress,
               minHeight: 5,
-              backgroundColor: MoneyDesignColors.offWhite,
+              backgroundColor: t.surfaceSecondary,
               valueColor: AlwaysStoppedAnimation<Color>(
-                isOver
-                    ? MoneyDesignColors.expenseRed
-                    : MoneyDesignColors.tealPrimary,
+                isOver ? t.expense : t.accent,
               ),
             ),
           ),
@@ -332,10 +334,10 @@ class _SummaryMetric extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11,
+            style: TextStyle(
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              color: MoneyDesignColors.mutedText,
+              color: context.tokens.textSecondary,
             ),
           ),
           const SizedBox(height: 2),
@@ -345,7 +347,7 @@ class _SummaryMetric extends StatelessWidget {
               value,
               maxLines: 1,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -370,6 +372,7 @@ class _PeriodTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -379,9 +382,7 @@ class _PeriodTabButton extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: selected
-                    ? MoneyDesignColors.tealPrimary
-                    : MoneyDesignColors.borderGrey,
+                color: selected ? t.accent : t.border,
                 width: selected ? 2.5 : 1,
               ),
             ),
@@ -391,9 +392,7 @@ class _PeriodTabButton extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected
-                  ? MoneyDesignColors.tealPrimary
-                  : MoneyDesignColors.mutedText,
+              color: selected ? t.textPrimary : t.textSecondary,
             ),
           ),
         ),
@@ -419,41 +418,47 @@ class _CompactBudgetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final isOver = item.isOverBudget;
+    final catColor = AppCategoryColors.forName(
+      item.category.name,
+      storedColorValue: item.category.colorValue,
+    );
 
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(10),
+      color: t.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(
-              color: isOver
-                  ? MoneyDesignColors.expenseRed.withValues(alpha: 0.4)
-                  : MoneyDesignColors.borderGrey,
+              color: isOver ? t.expense.withValues(alpha: 0.45) : t.border,
             ),
           ),
           child: Row(
             children: [
-              // Subtle category icon circle
+              // Subtle category icon circle using canonical category palette
               Container(
                 width: 38,
                 height: 38,
-                decoration: const BoxDecoration(
-                  color: MoneyDesignColors.tileBg,
+                decoration: BoxDecoration(
+                  color: AppCategoryColors.iconBadgeBackground(
+                    catColor,
+                    t.brightness,
+                  ),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   _iconForName(item.category.iconName),
                   size: 19,
-                  color: MoneyDesignColors.tealPrimary,
+                  color: catColor,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
 
               // Main content column
               Expanded(
@@ -467,23 +472,23 @@ class _CompactBudgetCard extends StatelessWidget {
                             item.category.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14.5,
+                            style: TextStyle(
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: MoneyDesignColors.textPrimary,
+                              color: t.textPrimary,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Text(
                           AppFormatters.currency(
                             item.allocated,
                             symbol: currencySymbol,
                           ),
-                          style: const TextStyle(
-                            fontSize: 14,
+                          style: TextStyle(
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w700,
-                            color: MoneyDesignColors.tealPrimary,
+                            color: t.textPrimary,
                           ),
                         ),
                       ],
@@ -494,16 +499,13 @@ class _CompactBudgetCard extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: item.progress,
                         minHeight: 5,
-                        backgroundColor: MoneyDesignColors.offWhite,
+                        backgroundColor: t.surfaceSecondary,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          isOver
-                              ? MoneyDesignColors.expenseRed
-                              : MoneyDesignColors.tealPrimary,
+                          isOver ? t.expense : t.accent,
                         ),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    // Wrap cleanly avoids horizontal truncation (`₹3,00...`) or overflow
                     SizedBox(
                       width: double.infinity,
                       child: Wrap(
@@ -513,10 +515,10 @@ class _CompactBudgetCard extends StatelessWidget {
                         children: [
                           Text(
                             'Expense ${AppFormatters.currency(item.spent, symbol: currencySymbol)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: MoneyDesignColors.expenseRed,
+                              color: t.expense,
                             ),
                           ),
                           Text(
@@ -526,9 +528,7 @@ class _CompactBudgetCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isOver
-                                  ? MoneyDesignColors.expenseRed
-                                  : MoneyDesignColors.incomeGreen,
+                              color: isOver ? t.expense : t.income,
                             ),
                           ),
                         ],
@@ -540,9 +540,9 @@ class _CompactBudgetCard extends StatelessWidget {
                         alignment: Alignment.centerRight,
                         child: Text(
                           'Per day ${AppFormatters.currency(item.perDayRemaining < 0 ? 0 : item.perDayRemaining, symbol: currencySymbol)}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: MoneyDesignColors.mutedText,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: t.textSecondary,
                           ),
                         ),
                       ),
@@ -554,9 +554,9 @@ class _CompactBudgetCard extends StatelessWidget {
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
                 iconSize: 19,
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_vert,
-                  color: MoneyDesignColors.mutedText,
+                  color: t.textSecondary,
                 ),
                 onSelected: (action) {
                   if (action == 'edit') {
@@ -683,6 +683,7 @@ class _AddOrEditBudgetModalState
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final prefs = ref.watch(appPreferencesProvider);
     final symbol = prefs.currencySymbol;
     final allCategories = ref.watch(financeCategoriesProvider).value ?? [];
@@ -701,7 +702,6 @@ class _AddOrEditBudgetModalState
           b.categoryId: b.amount,
     };
 
-    // Pre-select the first unbudgeted selectable category only if none selected yet
     if (widget.initialCategory == null &&
         _selectedCategoryId == null &&
         selectableCategories.isNotEmpty) {
@@ -733,16 +733,17 @@ class _AddOrEditBudgetModalState
     final isEditingSpecific = widget.initialCategory != null;
 
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: t.surface,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.dialog),
+        side: BorderSide(color: t.border),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Form(
             key: _formKey,
             child: Column(
@@ -760,19 +761,19 @@ class _AddOrEditBudgetModalState
                             isEditingSpecific || existingPeriodAmount != null
                                 ? 'Edit Budget'
                                 : 'Add Budget',
-                            style: const TextStyle(
-                              fontSize: 17,
+                            style: TextStyle(
+                              fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: MoneyDesignColors.textPrimary,
+                              color: t.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             periodSubtitle,
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w500,
-                              color: MoneyDesignColors.mutedText,
+                              color: t.textSecondary,
                             ),
                           ),
                         ],
@@ -782,20 +783,20 @@ class _AddOrEditBudgetModalState
                       tooltip: 'Close',
                       visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(
-                        Icons.close,
+                      icon: Icon(
+                        Icons.close_rounded,
                         size: 20,
-                        color: MoneyDesignColors.mutedText,
+                        color: t.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.md),
 
                 // Field 1: Category selector (compact bottom sheet trigger)
                 InkWell(
                   key: const Key('budget_category_picker'),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.input),
                   onTap: isEditingSpecific
                       ? null
                       : () => _openCategorySheet(
@@ -809,23 +810,20 @@ class _AddOrEditBudgetModalState
                       errorText: _categoryError,
                       isDense: true,
                       filled: true,
-                      fillColor: isEditingSpecific
-                          ? MoneyDesignColors.offWhite
-                          : Colors.white,
+                      fillColor:
+                          isEditingSpecific ? t.surfaceSecondary : t.surface,
                       suffixIcon: isEditingSpecific
                           ? null
-                          : const Icon(
+                          : Icon(
                               Icons.keyboard_arrow_down_rounded,
-                              color: MoneyDesignColors.mutedText,
+                              color: t.textSecondary,
                             ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(
-                          color: MoneyDesignColors.borderGrey,
-                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(color: t.border),
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
                       ),
                     ),
                     child: Text(
@@ -835,8 +833,8 @@ class _AddOrEditBudgetModalState
                       style: TextStyle(
                         fontSize: 14.5,
                         color: selectedCategory != null
-                            ? MoneyDesignColors.textPrimary
-                            : MoneyDesignColors.mutedText,
+                            ? t.textPrimary
+                            : t.textSecondary,
                       ),
                     ),
                   ),
@@ -846,14 +844,14 @@ class _AddOrEditBudgetModalState
                   const SizedBox(height: 6),
                   Text(
                     'Current allocation for $periodSubtitle: ${AppFormatters.currency(existingPeriodAmount, symbol: symbol)} — saving updates it.',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: MoneyDesignColors.tealPrimary,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: t.accent,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
 
                 // Field 2: Budget amount
                 TextFormField(
@@ -867,22 +865,17 @@ class _AddOrEditBudgetModalState
                     prefixText: '$symbol ',
                     isDense: true,
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: t.surface,
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: MoneyDesignColors.borderGrey,
-                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      borderSide: BorderSide(color: t.border),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: MoneyDesignColors.tealPrimary,
-                        width: 1.4,
-                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      borderSide: BorderSide(color: t.accent, width: 1.5),
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
                     ),
                   ),
                   validator: (v) {
@@ -893,7 +886,7 @@ class _AddOrEditBudgetModalState
                     return null;
                   },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.lg),
 
                 // Aligned action buttons
                 Row(
@@ -901,33 +894,34 @@ class _AddOrEditBudgetModalState
                     Expanded(
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: MoneyDesignColors.textPrimary,
-                          side: const BorderSide(
-                            color: MoneyDesignColors.borderGrey,
-                          ),
+                          foregroundColor: t.textPrimary,
+                          side: BorderSide(color: t.border),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.button),
                           ),
                         ),
-                        onPressed: _saving ? null : () => Navigator.pop(context),
+                        onPressed:
+                            _saving ? null : () => Navigator.pop(context),
                         child: const Text(
                           'Cancel',
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: FilledButton(
                         key: const Key('budget_save_button'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: MoneyDesignColors.tealPrimary,
-                          foregroundColor: Colors.white,
+                          backgroundColor: t.primary,
+                          foregroundColor: t.onPrimary,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.button),
                           ),
                         ),
                         onPressed: _saving ? null : _save,
@@ -956,10 +950,6 @@ class _AddOrEditBudgetModalState
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => _BudgetCategoryPickerSheet(
         categories: selectableCategories,
         existingBudgets: existingMap,
@@ -974,7 +964,8 @@ class _AddOrEditBudgetModalState
       chosenId = await ref.read(financeRepositoryProvider).createCategory(
             name: result.createdName!,
             type: TransactionType.expense,
-            colorValue: MoneyDesignColors.tealPrimary.toARGB32(),
+            colorValue:
+                AppCategoryColors.forName(result.createdName!).toARGB32(),
           );
     } else if (result.categoryId != null) {
       chosenId = result.categoryId!;
@@ -1051,7 +1042,6 @@ class _BudgetCategoryPickerSheetState
   @override
   void initState() {
     super.initState();
-    // If no active/used/created categories exist yet, open creation input directly
     _showCreateField = widget.categories.isEmpty;
   }
 
@@ -1064,6 +1054,7 @@ class _BudgetCategoryPickerSheetState
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final query = _searchController.text.trim().toLowerCase();
     final filtered = widget.categories
         .where((c) => query.isEmpty || c.name.toLowerCase().contains(query))
@@ -1071,10 +1062,10 @@ class _BudgetCategoryPickerSheetState
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        AppSpacing.lg,
         14,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
+        AppSpacing.lg,
+        MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -1086,13 +1077,13 @@ class _BudgetCategoryPickerSheetState
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Select Budget Category',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: MoneyDesignColors.textPrimary,
+                      color: t.textPrimary,
                     ),
                   ),
                 ),
@@ -1100,7 +1091,7 @@ class _BudgetCategoryPickerSheetState
                   tooltip: 'Close',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 20),
+                  icon: const Icon(Icons.close_rounded, size: 20),
                 ),
               ],
             ),
@@ -1112,49 +1103,46 @@ class _BudgetCategoryPickerSheetState
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: 'Search categories...',
-                  prefixIcon: const Icon(Icons.search, size: 19),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19),
                   isDense: true,
                   filled: true,
-                  fillColor: MoneyDesignColors.offWhite,
+                  fillColor: t.background,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide:
-                        const BorderSide(color: MoneyDesignColors.borderGrey),
+                    borderRadius: BorderRadius.circular(AppRadius.input),
+                    borderSide: BorderSide(color: t.border),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide:
-                        const BorderSide(color: MoneyDesignColors.borderGrey),
+                    borderRadius: BorderRadius.circular(AppRadius.input),
+                    borderSide: BorderSide(color: t.border),
                   ),
                 ),
               ),
             ],
 
             if (filtered.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const Divider(
-                    height: 1,
-                    color: MoneyDesignColors.borderGrey,
-                  ),
+                  separatorBuilder: (_, _) => Divider(height: 1, color: t.border),
                   itemBuilder: (context, index) {
                     final cat = filtered[index];
                     final selected = cat.id == widget.selectedCategoryId;
                     final existingAmt = widget.existingBudgets[cat.id];
+                    final catColor = AppCategoryColors.forName(
+                      cat.name,
+                      storedColorValue: cat.colorValue,
+                    );
                     return ListTile(
                       dense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                       leading: Icon(
                         selected
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
                         size: 19,
-                        color: selected
-                            ? MoneyDesignColors.tealPrimary
-                            : MoneyDesignColors.mutedText,
+                        color: selected ? t.accent : catColor,
                       ),
                       title: Text(
                         cat.name,
@@ -1162,16 +1150,16 @@ class _BudgetCategoryPickerSheetState
                           fontSize: 14,
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500,
-                          color: MoneyDesignColors.textPrimary,
+                          color: t.textPrimary,
                         ),
                       ),
                       trailing: existingAmt != null
                           ? Text(
                               '${AppFormatters.currency(existingAmt, symbol: widget.currencySymbol)} · Edit',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: MoneyDesignColors.tealPrimary,
+                                color: t.accent,
                               ),
                             )
                           : null,
@@ -1184,37 +1172,37 @@ class _BudgetCategoryPickerSheetState
                 ),
               ),
             ] else if (widget.categories.isNotEmpty) ...[
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Text(
                   'No matching categories found.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
-                    color: MoneyDesignColors.mutedText,
+                    color: t.textSecondary,
                   ),
                 ),
               ),
             ],
 
-            const Divider(height: 16, color: MoneyDesignColors.borderGrey),
+            Divider(height: 16, color: t.border),
 
             if (!_showCreateField)
               ListTile(
                 key: const Key('budget_create_category_row'),
                 dense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                leading: const Icon(
-                  Icons.add_circle_outline,
-                  color: MoneyDesignColors.tealPrimary,
+                leading: Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: t.isDark ? t.accent : t.primary,
                   size: 20,
                 ),
-                title: const Text(
+                title: Text(
                   'Create New Category',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: MoneyDesignColors.tealPrimary,
+                    color: t.isDark ? t.accent : t.primary,
                   ),
                 ),
                 onTap: () => setState(() => _showCreateField = true),
@@ -1241,31 +1229,32 @@ class _BudgetCategoryPickerSheetState
                             errorText: _createError,
                             isDense: true,
                             filled: true,
-                            fillColor: Colors.white,
+                            fillColor: t.surface,
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.input),
                             ),
                             enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
-                                color: MoneyDesignColors.borderGrey,
-                              ),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.input),
+                              borderSide: BorderSide(color: t.border),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       FilledButton(
                         key: const Key('budget_new_category_add_btn'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: MoneyDesignColors.tealPrimary,
-                          foregroundColor: Colors.white,
+                          backgroundColor: t.primary,
+                          foregroundColor: t.onPrimary,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 12,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.button),
                           ),
                         ),
                         onPressed: () {

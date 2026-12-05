@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../data/task_repository.dart';
@@ -20,7 +21,7 @@ Future<int?> openAddProjectScreen(
   );
 }
 
-/// Dedicated Add / Edit Project screen matching the purple reference design.
+/// Dedicated Add / Edit Project screen styled with Charcoal + Champagne tokens.
 class AddProjectScreen extends ConsumerStatefulWidget {
   const AddProjectScreen({super.key, this.existing});
 
@@ -66,21 +67,21 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final isEditing = widget.existing != null;
     final accentColor = Color(_colorValue);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final allTasks = ref.watch(allTasksStreamProvider).value ?? [];
     final hasAlerts = allTasks.any(
-      (r) => !r.task.isCompleted &&
+      (r) =>
+          !r.task.isCompleted &&
           (r.task.reminderAt != null ||
               (r.task.dueDate != null &&
                   r.task.dueDate!.isBefore(DateTime.now()))),
     );
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF13111C) : TaskDesignColors.surfaceBg,
-      body: TaskLavenderBackdrop(
+      backgroundColor: t.background,
+      body: TaskWorkspaceBackdrop(
         child: SafeArea(
           child: Column(
             children: [
@@ -94,9 +95,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                       onPressed: () => Navigator.pop(context),
                       icon: Icon(
                         Icons.arrow_back_rounded,
-                        color: isDark
-                            ? Colors.white
-                            : TaskDesignColors.textPrimary,
+                        color: t.textPrimary,
                       ),
                     ),
                     Expanded(
@@ -106,9 +105,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? Colors.white
-                              : TaskDesignColors.textPrimary,
+                          color: t.textPrimary,
                         ),
                       ),
                     ),
@@ -116,9 +113,9 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                       IconButton(
                         tooltip: 'Delete Project',
                         onPressed: _deleteProject,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.delete_outline_rounded,
-                          color: TaskDesignColors.overdueText,
+                          color: t.expense,
                         ),
                       )
                     else
@@ -139,9 +136,13 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                 child: Form(
                   key: _formKey,
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      10,
+                      AppSpacing.lg,
+                      20,
+                    ),
                     children: [
-                      // Task Group Card
                       _FormCardContainer(
                         child: DropdownButtonFormField<String>(
                           isExpanded: true,
@@ -165,7 +166,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                                       icon: taskGroupIconData(_iconName),
                                       size: 28,
                                       iconSize: 16,
-                                      borderRadius: 8,
+                                      borderRadius: AppRadius.small,
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
@@ -187,9 +188,8 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // Project Name Card
                       _FormCardContainer(
                         child: TextFormField(
                           controller: _nameController,
@@ -208,9 +208,8 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                               : null,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // Description Card
                       _FormCardContainer(
                         child: TextFormField(
                           controller: _descController,
@@ -227,9 +226,8 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // Start Date Card
                       _DateCardField(
                         label: 'Start Date',
                         dateText: _startDate == null
@@ -240,9 +238,8 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                           onPicked: (d) => setState(() => _startDate = d),
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // End Date Card
                       _DateCardField(
                         label: 'End Date',
                         dateText: _endDate == null
@@ -253,9 +250,8 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                           onPicked: (d) => setState(() => _endDate = d),
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // Project Icon & Accent Preview Card
                       _FormCardContainer(
                         child: Row(
                           children: [
@@ -264,9 +260,9 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                               icon: taskGroupIconData(_iconName),
                               size: 46,
                               iconSize: 24,
-                              borderRadius: 14,
+                              borderRadius: AppRadius.button,
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,7 +270,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                                   const Text(
                                     'Project Icon & Accent',
                                     style: TextStyle(
-                                      fontSize: 13,
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -283,9 +279,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                                     'Tap Change to customize icon & color',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: isDark
-                                          ? Colors.white70
-                                          : TaskDesignColors.textSecondary,
+                                      color: t.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -293,10 +287,11 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                             ),
                             TextButton(
                               style: TextButton.styleFrom(
-                                backgroundColor: TaskDesignColors.primarySoft,
-                                foregroundColor: TaskDesignColors.primary,
+                                backgroundColor: t.selected,
+                                foregroundColor: t.textPrimary,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.small),
                                 ),
                               ),
                               onPressed: _pickIconAndColor,
@@ -313,18 +308,22 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                 ),
               ),
 
-              // Bottom CTA Button
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  8,
+                  AppSpacing.lg,
+                  18,
+                ),
                 child: SizedBox(
                   width: double.infinity,
                   height: 52,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: TaskDesignColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: t.primary,
+                      foregroundColor: t.onPrimary,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppRadius.button),
                       ),
                     ),
                     onPressed: _saving ? null : _saveProject,
@@ -363,6 +362,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
       context: context,
       showDragHandle: true,
       builder: (ctx) {
+        final t = ctx.tokens;
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             return SafeArea(
@@ -379,14 +379,14 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
                       children: [
                         for (final item in taskProjectIconOptions)
                           InkWell(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.button),
                             onTap: () {
                               setState(() => _iconName = item.name);
                               setSheetState(() {});
@@ -398,15 +398,14 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: _iconName == item.name
-                                    ? TaskDesignColors.primarySoft
-                                    : Theme.of(ctx)
-                                        .colorScheme
-                                        .surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(12),
+                                    ? t.selected
+                                    : t.surfaceSecondary,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.button),
                                 border: Border.all(
                                   color: _iconName == item.name
-                                      ? TaskDesignColors.primary
-                                      : Colors.transparent,
+                                      ? t.accent
+                                      : t.border,
                                 ),
                               ),
                               child: Row(
@@ -439,7 +438,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     Wrap(
                       spacing: 12,
                       runSpacing: 12,
@@ -458,7 +457,7 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                                 shape: BoxShape.circle,
                                 border: _colorValue == hex
                                     ? Border.all(
-                                        color: TaskDesignColors.textPrimary,
+                                        color: t.textPrimary,
                                         width: 2.5,
                                       )
                                     : null,
@@ -474,13 +473,10 @@ class _AddProjectScreenState extends ConsumerState<AddProjectScreen> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: TaskDesignColors.primary,
-                        ),
                         onPressed: () => Navigator.pop(ctx),
                         child: const Text('Done'),
                       ),
@@ -551,21 +547,13 @@ class _FormCardContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1D192B) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: const Color(0xFF5F33E1).withValues(alpha: 0.05),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+        color: t.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: t.border),
       ),
       child: child,
     );
@@ -585,9 +573,9 @@ class _DateCardField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       onTap: onTap,
       child: _FormCardContainer(
         child: Row(
@@ -596,16 +584,16 @@ class _DateCardField extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: TaskDesignColors.primarySoft,
-                borderRadius: BorderRadius.circular(10),
+                color: t.selected,
+                borderRadius: BorderRadius.circular(AppRadius.small),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.calendar_month_rounded,
-                color: TaskDesignColors.primary,
+                color: t.primary,
                 size: 19,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,9 +602,7 @@ class _DateCardField extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: isDark
-                          ? Colors.white60
-                          : TaskDesignColors.textSecondary,
+                      color: t.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -625,8 +611,7 @@ class _DateCardField extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
-                      color:
-                          isDark ? Colors.white : TaskDesignColors.textPrimary,
+                      color: t.textPrimary,
                     ),
                   ),
                 ],
@@ -634,7 +619,7 @@ class _DateCardField extends StatelessWidget {
             ),
             Icon(
               Icons.arrow_drop_down_rounded,
-              color: isDark ? Colors.white60 : TaskDesignColors.textSecondary,
+              color: t.textSecondary,
             ),
           ],
         ),

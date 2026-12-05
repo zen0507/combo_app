@@ -10,8 +10,7 @@ import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
 
 /// Unified top app bar shared across Home, Vault, Money, and Tasks screens.
-/// Uses minHeight and Flexible children to prevent overflow on narrow phones
-/// or large accessibility font scales.
+/// Styled with Charcoal + Champagne design tokens.
 class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
   const ComboTopBar({
     super.key,
@@ -27,21 +26,23 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
     final isBrandHeader = title == AppConstants.appName;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Material(
-      color: palette.surface,
+      color: t.surface,
       child: SafeArea(
         bottom: false,
         child: Container(
           constraints: const BoxConstraints(minHeight: 68),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: 6,
+          ),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(color: palette.outlineVariant),
+              bottom: BorderSide(color: t.border),
             ),
           ),
           child: Row(
@@ -50,103 +51,64 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  gradient: isBrandHeader
-                      ? const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFF0F1418),
-                            Color(0xFF1E4B7A),
-                          ],
-                        )
-                      : null,
-                  color: isBrandHeader ? null : palette.primary,
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: isBrandHeader
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF1E4B7A)
-                                .withValues(alpha: 0.22),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ]
-                      : null,
+                  color: isBrandHeader
+                      ? (t.isDark ? t.surfaceSecondary : t.primary)
+                      : t.surfaceSecondary,
+                  border: Border.all(
+                    color: isBrandHeader ? t.accent.withValues(alpha: 0.45) : t.border,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.button),
                 ),
                 child: isBrandHeader
-                    ? const Padding(
-                        padding: EdgeInsets.all(8),
+                    ? Padding(
+                        padding: const EdgeInsets.all(8),
                         child: CustomPaint(
-                          painter: _AbacusMarkPainter(),
+                          painter: _AbacusMarkPainter(
+                            railColor: t.accent,
+                            beadColor: const Color(0xFFF3F0E8),
+                          ),
                         ),
                       )
                     : Icon(
                         Icons.folder_copy_rounded,
-                        color: palette.onPrimary,
+                        color: t.primary,
                         size: 20,
                       ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (isBrandHeader)
-                      ShaderMask(
-                        blendMode: BlendMode.srcIn,
-                        shaderCallback: (bounds) => LinearGradient(
-                          colors: isDark
-                              ? const [
-                                  Color(0xFFFFFFFF),
-                                  Color(0xFFA5C8FF),
-                                  Color(0xFF67E8F9),
-                                ]
-                              : const [
-                                  Color(0xFF0F1418),
-                                  Color(0xFF1E4B7A),
-                                  Color(0xFF0284C7),
-                                ],
-                        ).createShader(bounds),
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleLarge?.copyWith(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.1,
-                            height: 1.1,
-                            color: Colors.white,
-                          ),
-                        ),
-                      )
-                    else
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          height: 1.15,
-                        ),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleLarge?.copyWith(
+                        fontSize: isBrandHeader ? 24 : 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: isBrandHeader ? 0.2 : -0.2,
+                        height: 1.15,
+                        color: t.textPrimary,
                       ),
+                    ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
                         Icon(
-                          Icons.lock,
+                          Icons.lock_outline_rounded,
                           size: 12,
-                          color: palette.primary,
+                          color: t.accent,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             AppConstants.appTagline,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                              color: t.textSecondary,
                             ),
                           ),
                         ),
@@ -155,11 +117,12 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               _CircleBarButton(
                 tooltip: 'Search vault, money, and tasks',
-                icon: Icons.search,
-                surfaceLow: colorScheme.surfaceContainerLow,
+                icon: Icons.search_rounded,
+                surfaceBg: t.surfaceSecondary,
+                iconColor: t.textPrimary,
                 onTap: () => _openUnifiedSearch(context),
               ),
               const SizedBox(width: 6),
@@ -168,7 +131,8 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
                     ? 'Security, Settings & Backup'
                     : '$title Settings',
                 icon: Icons.shield_outlined,
-                surfaceLow: colorScheme.surfaceContainerLow,
+                surfaceBg: t.surfaceSecondary,
+                iconColor: t.textPrimary,
                 onTap: () => context.push(
                   isBrandHeader
                       ? '/settings?scope=home'
@@ -198,13 +162,15 @@ class _CircleBarButton extends StatelessWidget {
   const _CircleBarButton({
     required this.tooltip,
     required this.icon,
-    required this.surfaceLow,
+    required this.surfaceBg,
+    required this.iconColor,
     required this.onTap,
   });
 
   final String tooltip;
   final IconData icon;
-  final Color surfaceLow;
+  final Color surfaceBg;
+  final Color iconColor;
   final VoidCallback onTap;
 
   @override
@@ -212,19 +178,20 @@ class _CircleBarButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: onTap,
         child: Container(
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: surfaceLow,
-            shape: BoxShape.circle,
+            color: surfaceBg,
+            borderRadius: BorderRadius.circular(AppRadius.button),
+            border: Border.all(color: context.tokens.border),
           ),
           child: Icon(
             icon,
             size: 20,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            color: iconColor,
           ),
         ),
       ),
@@ -252,6 +219,7 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final vaultItems = ref.watch(vaultItemsProvider).value ?? [];
     final transactions = ref.watch(financeTransactionsProvider).value ?? [];
     final tasks = ref.watch(tasksListProvider).value ?? [];
@@ -268,13 +236,13 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
     final matchingTx = q.isEmpty
         ? transactions.take(3).toList()
         : transactions
-            .where((t) => t.transaction.title.toLowerCase().contains(q))
+            .where((tx) => tx.transaction.title.toLowerCase().contains(q))
             .take(5)
             .toList();
     final matchingTasks = q.isEmpty
         ? tasks.take(3).toList()
         : tasks
-            .where((t) => t.task.title.toLowerCase().contains(q))
+            .where((tk) => tk.task.title.toLowerCase().contains(q))
             .take(5)
             .toList();
 
@@ -294,10 +262,10 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   hintText: 'Search vault, money, and tasks...',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close),
+                          icon: const Icon(Icons.close_rounded),
                           onPressed: () {
                             _controller.clear();
                             setState(() => _query = '');
@@ -306,7 +274,7 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                       : null,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: ListView(
                   controller: scrollController,
@@ -316,8 +284,10 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                           style: Theme.of(context).textTheme.labelLarge),
                       for (final row in matchingTasks)
                         ListTile(
-                          leading: const Icon(Icons.check_circle_outline,
-                              color: AppTheme.taskAccent),
+                          leading: Icon(
+                            Icons.check_circle_outline,
+                            color: t.accent,
+                          ),
                           title: Text(row.task.title),
                           onTap: () {
                             Navigator.pop(context);
@@ -331,8 +301,10 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                           style: Theme.of(context).textTheme.labelLarge),
                       for (final item in matchingVault)
                         ListTile(
-                          leading: const Icon(Icons.bookmark_outline,
-                              color: AppTheme.vaultAccent),
+                          leading: Icon(
+                            Icons.bookmark_outline,
+                            color: t.information,
+                          ),
                           title: Text(item.title),
                           subtitle: Text(item.originalFileName),
                           onTap: () {
@@ -351,8 +323,10 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                           style: Theme.of(context).textTheme.labelLarge),
                       for (final row in matchingTx)
                         ListTile(
-                          leading: const Icon(Icons.currency_rupee,
-                              color: AppTheme.financeIncome),
+                          leading: Icon(
+                            Icons.currency_rupee,
+                            color: t.income,
+                          ),
                           title: Text(row.transaction.title),
                           trailing: Text(
                             row.transaction.amount.toStringAsFixed(0),
@@ -375,11 +349,7 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                             style: Theme.of(context)
                                 .textTheme
                                 .bodyMedium
-                                ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
+                                ?.copyWith(color: t.textSecondary),
                           ),
                         ),
                       ),
@@ -396,17 +366,23 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
 
 /// Crisp geometric abacus mark painted inside the top brand badge.
 class _AbacusMarkPainter extends CustomPainter {
-  const _AbacusMarkPainter();
+  const _AbacusMarkPainter({
+    required this.railColor,
+    required this.beadColor,
+  });
+
+  final Color railColor;
+  final Color beadColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final railPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.78)
+      ..color = railColor.withValues(alpha: 0.9)
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
 
     final beadPaint = Paint()
-      ..color = Colors.white
+      ..color = beadColor
       ..style = PaintingStyle.fill;
 
     final rows = [0.22, 0.50, 0.78];
@@ -426,5 +402,6 @@ class _AbacusMarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _AbacusMarkPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _AbacusMarkPainter oldDelegate) =>
+      railColor != oldDelegate.railColor || beadColor != oldDelegate.beadColor;
 }

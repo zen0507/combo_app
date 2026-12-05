@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/daos/task_dao.dart';
+import '../../../core/theme/app_theme.dart';
 import '../viewmodel/task_viewmodel.dart';
 import 'add_task_screen.dart';
 import 'task_design_system.dart';
@@ -14,38 +15,36 @@ final taskDaoAllStreamProvider =
   return ref.watch(allTasksStreamProvider.future).asStream();
 });
 
-/// Purple-themed Task Management & Project workspace integrating:
-/// 1. Tasks Dashboard (Task Progress Card, In Progress projects, Task Groups)
-/// 2. Today's Tasks Schedule (Horizontal Date Selector, All/To Do/In Progress/Completed tabs)
-/// 3. Dedicated Add Task & Add Project screens
+/// Task Management & Project workspace styled with Charcoal + Champagne tokens.
 class TasksScreen extends ConsumerWidget {
   const TasksScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final workspace = ref.watch(taskWorkspaceProvider);
     final notifier = ref.read(taskWorkspaceProvider.notifier);
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF13111C) : TaskDesignColors.surfaceBg,
+      backgroundColor: t.background,
       floatingActionButton: FloatingActionButton(
         key: const Key('tasks_full_editor_btn'),
         heroTag: 'tasks_fab',
         tooltip: 'Add Task',
-        backgroundColor: TaskDesignColors.primary,
-        foregroundColor: Colors.white,
-        shape: const CircleBorder(),
-        elevation: 6,
+        backgroundColor: t.primary,
+        foregroundColor: t.onPrimary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        elevation: 2,
         onPressed: () => openAddTaskScreen(
           context,
           initialCategoryId: workspace.projectId,
           initialDueDate: workspace.selectedDate ?? DateTime.now(),
         ),
-        child: const Icon(Icons.add_rounded, size: 28),
+        child: const Icon(Icons.add_rounded, size: 26),
       ),
-      body: TaskLavenderBackdrop(
+      body: TaskWorkspaceBackdrop(
         child: SafeArea(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),

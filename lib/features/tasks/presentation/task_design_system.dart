@@ -5,33 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/task_dao.dart';
 import '../../../core/database/tables/task_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-
-/// Design tokens matching the purple Task Management reference UI.
-class TaskDesignColors {
-  TaskDesignColors._();
-
-  static const Color primary = Color(0xFF5F33E1);
-  static const Color primaryLight = Color(0xFF8764FF);
-  static const Color primarySoft = Color(0xFFEDE8FF);
-  static const Color surfaceBg = Color(0xFFF8F6FF);
-  static const Color cardBg = Color(0xFFFFFFFF);
-  static const Color textPrimary = Color(0xFF24252C);
-  static const Color textSecondary = Color(0xFF6E6A7C);
-  static const Color borderLight = Color(0xFFE9E4F8);
-
-  static const Color inProgressBg = Color(0xFFFFE9E1);
-  static const Color inProgressText = Color(0xFFFF7D53);
-
-  static const Color todoBg = Color(0xFFEDE8FF);
-  static const Color todoText = Color(0xFF5F33E1);
-
-  static const Color doneBg = Color(0xFFE6F6EE);
-  static const Color doneText = Color(0xFF1F9D61);
-
-  static const Color overdueBg = Color(0xFFFFE5E9);
-  static const Color overdueText = Color(0xFFE11D48);
-}
 
 /// Curated icon choices for Projects / Task Groups.
 const List<({String name, String label, IconData icon})> taskProjectIconOptions = [
@@ -49,16 +24,16 @@ const List<({String name, String label, IconData icon})> taskProjectIconOptions 
   (name: 'rocket_launch', label: 'Launch', icon: Icons.rocket_launch_outlined),
 ];
 
-/// Curated color options for Projects / Task Groups.
+/// Subtle category accent color options aligned with the Charcoal + Champagne palette.
 const List<int> taskProjectColorOptions = [
-  0xFFF43F5E, // Rose Pink
-  0xFF5F33E1, // Royal Purple
-  0xFFF97316, // Warm Orange
-  0xFF0EA5E9, // Sky Blue
-  0xFF10B981, // Emerald
-  0xFF8B5CF6, // Soft Violet
-  0xFFEAB308, // Amber
-  0xFFEC4899, // Magenta
+  0xFFB98565, // Terracotta (Food / Warm)
+  0xFF71889B, // Slate Blue (Transport / Work)
+  0xFF8D80A7, // Muted Lavender (Education / Study)
+  0xFF779B85, // Sage Green (Health)
+  0xFFB58C72, // Clay (Shopping)
+  0xFF9B8A70, // Warm Stone (Housing)
+  0xFF9B83A3, // Plum (Personal / Entertainment)
+  0xFF6F967D, // Eucalyptus (Finance / Savings)
 ];
 
 const List<String> taskProjectGroupTags = [
@@ -77,11 +52,33 @@ IconData taskGroupIconData(String? iconName) {
   return Icons.folder_copy_outlined;
 }
 
-Color taskPastelTint(Color accent) {
-  return Color.alphaBlend(
-    accent.withValues(alpha: 0.14),
-    Colors.white,
-  );
+/// Resolves a task project's subtle Charcoal + Champagne accent color, remapping
+/// old seeded vivid neon defaults while preserving custom user color choices.
+Color taskCategoryAccentColor(TaskCategory? category, AppDesignTokens tokens) {
+  if (category == null) return tokens.primary;
+  final raw = category.colorValue;
+  const legacySeedColors = {
+    0xFFF43F5E,
+    0xFF7C3AED,
+    0xFFF97316,
+    0xFF0EA5E9,
+    0xFF5F33E1,
+  };
+  if (category.isDefault || legacySeedColors.contains(raw)) {
+    return switch (category.groupTag.toLowerCase()) {
+      'work' => AppCategoryColors.housing,
+      'personal' => AppCategoryColors.entertainment,
+      'study' => AppCategoryColors.education,
+      'finance' => AppCategoryColors.savings,
+      'health' => AppCategoryColors.health,
+      _ => AppCategoryColors.transport,
+    };
+  }
+  return Color(raw);
+}
+
+Color taskPastelTint(Color accent, AppDesignTokens tokens) {
+  return AppCategoryColors.iconBadgeBackground(accent, tokens.brightness);
 }
 
 String taskStatusLabel(TaskStatus status) {
@@ -101,18 +98,18 @@ String taskPriorityLabel(TaskPriority priority) {
   };
 }
 
-Color taskPriorityColor(TaskPriority priority) {
+Color taskPriorityColor(TaskPriority priority, AppDesignTokens tokens) {
   return switch (priority) {
-    TaskPriority.low => const Color(0xFF64748B),
-    TaskPriority.medium => TaskDesignColors.primary,
-    TaskPriority.high => const Color(0xFFF97316),
-    TaskPriority.urgent => const Color(0xFFE11D48),
+    TaskPriority.low => tokens.textSecondary,
+    TaskPriority.medium => tokens.information,
+    TaskPriority.high => tokens.warning,
+    TaskPriority.urgent => tokens.expense,
   };
 }
 
-/// Soft pastel aura backdrop matching the reference lavender UI.
-class TaskLavenderBackdrop extends StatelessWidget {
-  const TaskLavenderBackdrop({
+/// Clean neutral canvas backdrop using the centralized [AppDesignTokens].
+class TaskWorkspaceBackdrop extends StatelessWidget {
+  const TaskWorkspaceBackdrop({
     super.key,
     required this.child,
   });
@@ -121,33 +118,14 @@ class TaskLavenderBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (isDark) {
-      return Container(
-        color: const Color(0xFF13111C),
-        child: child,
-      );
-    }
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: TaskDesignColors.surfaceBg,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFF9F7FF),
-            Color(0xFFF4F7FE),
-            Color(0xFFFFFBF4),
-          ],
-        ),
-      ),
+    return ColoredBox(
+      color: context.tokens.background,
       child: child,
     );
   }
 }
 
-/// Circular completion ring widget used in both the Progress Banner and Project cards.
+/// Circular completion ring widget used in the Tasks banner and Project cards.
 class TaskCircularProgressRing extends StatelessWidget {
   const TaskCircularProgressRing({
     super.key,
@@ -259,23 +237,24 @@ class TaskStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final (bg, fg) = switch (status) {
-      TaskStatus.todo => (TaskDesignColors.todoBg, TaskDesignColors.todoText),
+      TaskStatus.todo => (t.surfaceSecondary, t.textPrimary),
       TaskStatus.inProgress => (
-          TaskDesignColors.inProgressBg,
-          TaskDesignColors.inProgressText,
+          t.warning.withValues(alpha: t.isDark ? 0.22 : 0.14),
+          t.warning,
         ),
       TaskStatus.completed => (
-          TaskDesignColors.doneBg,
-          TaskDesignColors.doneText,
+          t.income.withValues(alpha: t.isDark ? 0.22 : 0.14),
+          t.income,
         ),
     };
 
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppRadius.small),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.small),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -293,7 +272,7 @@ class TaskStatusPill extends StatelessWidget {
   }
 }
 
-/// Square pastel icon container used on task cards and project groups.
+/// Square icon container used on task cards and project groups.
 class TaskGroupIconBadge extends StatelessWidget {
   const TaskGroupIconBadge({
     super.key,
@@ -301,7 +280,7 @@ class TaskGroupIconBadge extends StatelessWidget {
     required this.icon,
     this.size = 38,
     this.iconSize = 20,
-    this.borderRadius = 11,
+    this.borderRadius = 8,
   });
 
   final Color color;
@@ -312,11 +291,12 @@ class TaskGroupIconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: taskPastelTint(color),
+        color: taskPastelTint(color, t),
         borderRadius: BorderRadius.circular(borderRadius),
       ),
       child: Icon(icon, color: color, size: iconSize),
@@ -337,7 +317,7 @@ class TaskNotificationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return IconButton(
       tooltip: 'Reminders & Overdue Alerts',
       onPressed: onPressed,
@@ -345,8 +325,8 @@ class TaskNotificationButton extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Icon(
-            Icons.notifications_rounded,
-            color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+            Icons.notifications_outlined,
+            color: t.textPrimary,
             size: 24,
           ),
           if (hasAlerts)
@@ -357,9 +337,9 @@ class TaskNotificationButton extends StatelessWidget {
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
-                  color: TaskDesignColors.primary,
+                  color: t.accent,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
+                  border: Border.all(color: t.background, width: 1.5),
                 ),
               ),
             ),
@@ -388,6 +368,7 @@ Future<void> showTaskAlertsSheet(
     context: context,
     showDragHandle: true,
     builder: (ctx) {
+      final t = ctx.tokens;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
@@ -395,19 +376,21 @@ Future<void> showTaskAlertsSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Reminders & Overdue Alerts',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
+                  color: t.textPrimary,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               if (alerts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     'No overdue tasks or scheduled reminders right now.',
+                    style: TextStyle(color: t.textSecondary),
                   ),
                 )
               else
@@ -416,7 +399,7 @@ Future<void> showTaskAlertsSheet(
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: alerts.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    separatorBuilder: (_, _) => Divider(height: 1, color: t.border),
                     itemBuilder: (_, index) {
                       final row = alerts[index];
                       final isOverdue = row.task.dueDate != null &&
@@ -424,9 +407,7 @@ Future<void> showTaskAlertsSheet(
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: TaskGroupIconBadge(
-                          color: isOverdue
-                              ? TaskDesignColors.overdueText
-                              : TaskDesignColors.primary,
+                          color: isOverdue ? t.expense : t.accent,
                           icon: isOverdue
                               ? Icons.warning_amber_rounded
                               : Icons.notifications_active_outlined,
@@ -442,9 +423,7 @@ Future<void> showTaskAlertsSheet(
                               ? 'Overdue · Due ${AppFormatters.shortDateTime(row.task.dueDate!)}'
                               : 'Reminder · ${AppFormatters.shortDateTime(row.task.reminderAt!)}',
                           style: TextStyle(
-                            color: isOverdue
-                                ? TaskDesignColors.overdueText
-                                : TaskDesignColors.textSecondary,
+                            color: isOverdue ? t.expense : t.textSecondary,
                           ),
                         ),
                         onTap: () {

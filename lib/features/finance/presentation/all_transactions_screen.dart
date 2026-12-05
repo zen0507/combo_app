@@ -5,19 +5,19 @@ import 'package:intl/intl.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
-import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
-/// Dedicated All Transactions screen:
+/// Dedicated All Transactions screen styled with Charcoal + Champagne tokens:
 /// - Displays complete transaction history grouped by date
 /// - Search by title, sort newest/oldest, filter by All/Income/Expenses & Date Range
 /// - Clean searchable Category selector showing ONLY categories used in transactions,
-///   created manually, or explicitly budgeted (deduplicated)
+///   created manually, or explicitly budgeted
 class AllTransactionsScreen extends ConsumerStatefulWidget {
   const AllTransactionsScreen({super.key});
 
@@ -41,6 +41,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final prefs = ref.watch(appPreferencesProvider);
     final allRows = ref.watch(financeAllTransactionsProvider).value ?? [];
     final activeCategories = ref.watch(financeActiveFilterCategoriesProvider);
@@ -112,25 +113,25 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
             .firstOrNull;
 
     return Scaffold(
-      backgroundColor: MoneyDesignColors.offWhite,
+      backgroundColor: t.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'All Transactions',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: MoneyDesignColors.textPrimary,
+            color: t.textPrimary,
           ),
         ),
         actions: [
           IconButton(
             tooltip: _newestFirst ? 'Newest first' : 'Oldest first',
             onPressed: () => setState(() => _newestFirst = !_newestFirst),
-            icon: const Icon(
+            icon: Icon(
               Icons.swap_vert_rounded,
-              color: MoneyDesignColors.tealPrimary,
+              color: t.primary,
             ),
           ),
         ],
@@ -138,8 +139,13 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
       body: Column(
         children: [
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            color: t.surface,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
             child: Column(
               children: [
                 TextField(
@@ -147,27 +153,23 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: 'Search transactions by title...',
-                    prefixIcon: const Icon(Icons.search, size: 19),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 19),
                     suffixIcon: _searchController.text.isEmpty
                         ? null
                         : IconButton(
                             onPressed: () => setState(_searchController.clear),
-                            icon: const Icon(Icons.close, size: 18),
+                            icon: const Icon(Icons.close_rounded, size: 18),
                           ),
                     isDense: true,
                     filled: true,
-                    fillColor: MoneyDesignColors.offWhite,
+                    fillColor: t.background,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: MoneyDesignColors.borderGrey,
-                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      borderSide: BorderSide(color: t.border),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: MoneyDesignColors.borderGrey,
-                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      borderSide: BorderSide(color: t.border),
                     ),
                   ),
                 ),
@@ -203,7 +205,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                         }),
                       ),
                       if (availableCategories.isNotEmpty) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         _FilterChipButton(
                           label: selectedCategory?.name ?? 'Category',
                           selected: selectedCategory != null,
@@ -232,13 +234,13 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
               ],
             ),
           ),
-          const Divider(height: 1, color: MoneyDesignColors.borderGrey),
+          Divider(height: 1, color: t.border),
 
           Expanded(
             child: filtered.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(AppSpacing.xl),
                       child: EmptyStateView(
                         icon: Icons.receipt_long_outlined,
                         title: 'No Matching Transactions',
@@ -263,13 +265,18 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.xl,
+                    ),
                     itemCount: groupDates.length,
                     itemBuilder: (context, groupIndex) {
                       final day = groupDates[groupIndex];
                       final items = grouped[day]!;
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -277,20 +284,19 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                               padding: const EdgeInsets.only(bottom: 6),
                               child: Text(
                                 _formatGroupDate(day),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: MoneyDesignColors.mutedText,
+                                  color: t.textSecondary,
                                 ),
                               ),
                             ),
                             Container(
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: MoneyDesignColors.borderGrey,
-                                ),
+                                color: t.surface,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.card),
+                                border: Border.all(color: t.border),
                               ),
                               child: Column(
                                 children: [
@@ -308,10 +314,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                                       ),
                                     ),
                                     if (i < items.length - 1)
-                                      const Divider(
-                                        height: 1,
-                                        color: MoneyDesignColors.borderGrey,
-                                      ),
+                                      Divider(height: 1, color: t.border),
                                   ],
                                 ],
                               ),
@@ -334,10 +337,6 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => _SearchableCategoryFilterSheet(
         categories: categories,
         selectedId: _categoryIdFilter,
@@ -410,6 +409,7 @@ class _SearchableCategoryFilterSheetState
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final q = _queryController.text.trim().toLowerCase();
     final filtered = widget.categories
         .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
@@ -417,29 +417,29 @@ class _SearchableCategoryFilterSheetState
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        AppSpacing.lg,
         14,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
+        AppSpacing.lg,
+        MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Filter by Category',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: MoneyDesignColors.textPrimary,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, size: 20),
+                icon: const Icon(Icons.close_rounded, size: 20),
               ),
             ],
           ),
@@ -450,20 +450,18 @@ class _SearchableCategoryFilterSheetState
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'Search categories...',
-                prefixIcon: const Icon(Icons.search, size: 18),
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
                 isDense: true,
                 filled: true,
-                fillColor: MoneyDesignColors.offWhite,
+                fillColor: t.background,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: MoneyDesignColors.borderGrey,
-                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.input),
+                  borderSide: BorderSide(color: t.border),
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 320),
             child: ListView(
@@ -476,11 +474,7 @@ class _SearchableCategoryFilterSheetState
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   trailing: widget.selectedId == null
-                      ? const Icon(
-                          Icons.check,
-                          color: MoneyDesignColors.tealPrimary,
-                          size: 18,
-                        )
+                      ? Icon(Icons.check_rounded, color: t.accent, size: 18)
                       : null,
                   onTap: () => Navigator.pop(context, -1),
                 ),
@@ -488,13 +482,16 @@ class _SearchableCategoryFilterSheetState
                 for (final cat in filtered)
                   ListTile(
                     dense: true,
+                    leading: CircleAvatar(
+                      radius: 6,
+                      backgroundColor: AppCategoryColors.forName(
+                        cat.name,
+                        storedColorValue: cat.colorValue,
+                      ),
+                    ),
                     title: Text(cat.name),
                     trailing: widget.selectedId == cat.id
-                        ? const Icon(
-                            Icons.check,
-                            color: MoneyDesignColors.tealPrimary,
-                            size: 18,
-                          )
+                        ? Icon(Icons.check_rounded, color: t.accent, size: 18)
                         : null,
                     onTap: () => Navigator.pop(context, cat.id),
                   ),
@@ -524,20 +521,17 @@ class _FilterChipButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.small),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? MoneyDesignColors.tealPrimary
-              : MoneyDesignColors.offWhite,
-          borderRadius: BorderRadius.circular(8),
+          color: selected ? t.selected : t.background,
+          borderRadius: BorderRadius.circular(AppRadius.small),
           border: Border.all(
-            color: selected
-                ? MoneyDesignColors.tealPrimary
-                : MoneyDesignColors.borderGrey,
+            color: selected ? t.accent : t.border,
           ),
         ),
         child: Row(
@@ -547,16 +541,16 @@ class _FilterChipButton extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : MoneyDesignColors.textPrimary,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: t.textPrimary,
               ),
             ),
             if (trailingChevron) ...[
               const SizedBox(width: 2),
-              const Icon(
-                Icons.keyboard_arrow_down,
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
                 size: 15,
-                color: MoneyDesignColors.mutedText,
+                color: t.textSecondary,
               ),
             ],
             if (onClear != null) ...[
@@ -564,9 +558,9 @@ class _FilterChipButton extends StatelessWidget {
               GestureDetector(
                 onTap: onClear,
                 child: Icon(
-                  Icons.close,
+                  Icons.close_rounded,
                   size: 14,
-                  color: selected ? Colors.white : MoneyDesignColors.mutedText,
+                  color: t.textSecondary,
                 ),
               ),
             ],
@@ -590,9 +584,14 @@ class _AllTxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final tx = row.transaction;
     final isIncome = tx.type == TransactionType.income;
     final categoryName = row.category?.name ?? 'Uncategorized';
+    final catColor = AppCategoryColors.forName(
+      categoryName,
+      storedColorValue: row.category?.colorValue,
+    );
 
     return InkWell(
       onTap: onTap,
@@ -601,16 +600,14 @@ class _AllTxRow extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 8,
-              height: 8,
+              width: 9,
+              height: 9,
               decoration: BoxDecoration(
-                color: isIncome
-                    ? MoneyDesignColors.incomeGreen
-                    : MoneyDesignColors.expenseRed,
+                color: isIncome ? t.income : catColor,
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,10 +616,10 @@ class _AllTxRow extends StatelessWidget {
                     tx.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
-                      color: MoneyDesignColors.textPrimary,
+                      color: t.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -630,9 +627,9 @@ class _AllTxRow extends StatelessWidget {
                     categoryName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: MoneyDesignColors.mutedText,
+                      color: t.textSecondary,
                     ),
                   ),
                 ],
@@ -644,9 +641,7 @@ class _AllTxRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
-                color: isIncome
-                    ? MoneyDesignColors.incomeGreen
-                    : MoneyDesignColors.expenseRed,
+                color: isIncome ? t.income : t.expense,
               ),
             ),
           ],

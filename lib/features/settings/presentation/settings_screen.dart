@@ -10,6 +10,7 @@ import '../../../core/services/backup_service.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/security_service.dart';
 import '../../../core/services/vault_storage_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../finance/data/finance_repository.dart';
@@ -122,33 +123,47 @@ class SettingsScreen extends ConsumerWidget {
           ],
 
           if (showAppearanceAndBackup) ...[
-            const SectionHeader(title: 'Appearance'),
-            const SizedBox(height: 8),
+            const SectionHeader(
+              title: 'Appearance',
+              subtitle: 'Charcoal + Champagne across Light and Dark modes',
+            ),
+            const SizedBox(height: AppSpacing.sm),
             AppCard(
               padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: const Icon(Icons.brightness_6_outlined),
-                title: const Text('Theme Mode'),
-                trailing: DropdownButton<ThemeMode>(
-                  value: prefs.themeMode,
-                  underline: const SizedBox.shrink(),
-                  onChanged: (mode) {
-                    if (mode != null) {
-                      repo.setThemeMode(mode.name);
-                    }
-                  },
-                  items: const [
-                    DropdownMenuItem(
-                      value: ThemeMode.system,
-                      child: Text('System'),
+              child: RadioGroup<ThemeMode>(
+                groupValue: prefs.themeMode,
+                onChanged: (mode) {
+                  if (mode != null) {
+                    repo.setThemeMode(mode.name);
+                  }
+                },
+                child: Column(
+                  children: [
+                    _AppearanceOptionTile(
+                      mode: ThemeMode.light,
+                      selected: prefs.themeMode == ThemeMode.light,
+                      icon: Icons.light_mode_outlined,
+                      title: 'Light',
+                      subtitle: 'Warm ivory surface with charcoal accents',
+                      onTap: () => repo.setThemeMode(ThemeMode.light.name),
                     ),
-                    DropdownMenuItem(
-                      value: ThemeMode.light,
-                      child: Text('Light'),
+                    const Divider(height: 1),
+                    _AppearanceOptionTile(
+                      mode: ThemeMode.dark,
+                      selected: prefs.themeMode == ThemeMode.dark,
+                      icon: Icons.dark_mode_outlined,
+                      title: 'Dark',
+                      subtitle: 'Deep charcoal surface with subtle champagne',
+                      onTap: () => repo.setThemeMode(ThemeMode.dark.name),
                     ),
-                    DropdownMenuItem(
-                      value: ThemeMode.dark,
-                      child: Text('Dark'),
+                    const Divider(height: 1),
+                    _AppearanceOptionTile(
+                      mode: ThemeMode.system,
+                      selected: prefs.themeMode == ThemeMode.system,
+                      icon: Icons.brightness_auto_outlined,
+                      title: 'System Default',
+                      subtitle: 'Automatically match device appearance',
+                      onTap: () => repo.setThemeMode(ThemeMode.system.name),
                     ),
                   ],
                 ),
@@ -576,7 +591,7 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.verified_user_outlined,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: context.tokens.accent,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -718,6 +733,60 @@ class SettingsScreen extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _AppearanceOptionTile extends StatelessWidget {
+  const _AppearanceOptionTile({
+    required this.mode,
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final ThemeMode mode;
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: selected ? t.selected.withValues(alpha: 0.55) : Colors.transparent,
+      child: ListTile(
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: selected ? t.selected : t.surfaceSecondary,
+            borderRadius: BorderRadius.circular(AppRadius.small),
+            border: Border.all(
+              color: selected ? t.accent : t.border,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 19,
+            color: selected ? t.primary : t.secondary,
+          ),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: t.textPrimary,
+          ),
+        ),
+        subtitle: Text(subtitle),
+        trailing: Radio<ThemeMode>(value: mode),
+        onTap: onTap,
+      ),
+    );
   }
 }
 

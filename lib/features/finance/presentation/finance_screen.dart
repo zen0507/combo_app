@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/presentation/settings_screen.dart';
@@ -17,7 +18,7 @@ import 'finance_calendar_view.dart';
 import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
-/// Minimalistic Main Finance Screen with two clean tabs:
+/// Minimalistic Main Finance Screen styled with Charcoal + Champagne tokens:
 /// - OVERVIEW: Compact Balance/Income/Expenses + Quick Add Expense / Add Income + Recent Transactions
 /// - CALENDAR: Interactive Monthly Financial Calendar with daily income/expense amounts
 /// - Menu: All Transactions, Budgets, Financial Reports, Finance Settings
@@ -47,6 +48,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final prefs = ref.watch(appPreferencesProvider);
     final filter = ref.watch(financeFilterProvider);
     final transactionsAsync = ref.watch(financeTransactionsProvider);
@@ -69,8 +71,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
         chartType: filter.chartType,
         onPeriodChanged: (p) =>
             ref.read(financeFilterProvider.notifier).setPeriod(p),
-        onChartTypeChanged: (t) =>
-            ref.read(financeFilterProvider.notifier).setChartType(t),
+        onChartTypeChanged: (type) =>
+            ref.read(financeFilterProvider.notifier).setChartType(type),
         onTapEntry: (row) => showTransactionDetailsSheet(
           context,
           row: row,
@@ -83,29 +85,30 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
     }
 
     return Scaffold(
-      backgroundColor: MoneyDesignColors.offWhite,
+      backgroundColor: t.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        titleSpacing: 16,
-        title: const Column(
+        titleSpacing: AppSpacing.lg,
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Money',
               style: TextStyle(
-                fontSize: 20,
+                fontSize: 24,
                 fontWeight: FontWeight.w700,
-                color: MoneyDesignColors.textPrimary,
+                color: t.textPrimary,
+                letterSpacing: -0.3,
               ),
             ),
             Text(
               'Offline · On device',
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: MoneyDesignColors.mutedText,
+                color: t.textSecondary,
               ),
             ),
           ],
@@ -114,9 +117,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
           PopupMenuButton<String>(
             key: const Key('finance_menu_button'),
             tooltip: 'Finance Menu',
-            icon: const Icon(
+            icon: Icon(
               Icons.more_vert_rounded,
-              color: MoneyDesignColors.textPrimary,
+              color: t.textPrimary,
             ),
             onSelected: _handleMenuSelection,
             itemBuilder: (_) => const [
@@ -190,15 +193,15 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(44),
           child: Container(
-            color: Colors.white,
+            color: t.surface,
             child: Column(
               children: [
                 TabBar(
                   controller: _tabController,
-                  indicatorColor: MoneyDesignColors.tealPrimary,
+                  indicatorColor: t.accent,
                   indicatorWeight: 2.5,
-                  labelColor: MoneyDesignColors.tealPrimary,
-                  unselectedLabelColor: MoneyDesignColors.mutedText,
+                  labelColor: t.textPrimary,
+                  unselectedLabelColor: t.textSecondary,
                   labelStyle: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -209,7 +212,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
                     Tab(height: 42, text: 'CALENDAR'),
                   ],
                 ),
-                const Divider(height: 1, color: MoneyDesignColors.borderGrey),
+                Divider(height: 1, color: t.border),
               ],
             ),
           ),
@@ -220,7 +223,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
         children: [
           // Tab 1: Minimal Overview + Quick Actions + Recent Transactions
           ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
             children: [
               _CompactOverviewCard(
                 summary: summary,
@@ -228,7 +236,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
                 currencySymbol: prefs.currencySymbol,
                 onCyclePeriod: _cyclePeriod,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               Row(
                 children: [
@@ -236,12 +244,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
                     child: FilledButton.icon(
                       key: const Key('money_add_expense_btn'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: MoneyDesignColors.tealPrimary,
-                        foregroundColor: Colors.white,
+                        backgroundColor: t.primary,
+                        foregroundColor: t.onPrimary,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppRadius.button),
                         ),
                       ),
                       onPressed: () => showTransactionEditorSheet(
@@ -255,26 +263,28 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: OutlinedButton.icon(
                       key: const Key('money_add_income_btn'),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: MoneyDesignColors.tealPrimary,
-                        side: const BorderSide(
-                          color: MoneyDesignColors.tealPrimary,
-                        ),
+                        backgroundColor: t.surface,
+                        foregroundColor: t.textPrimary,
+                        side: BorderSide(color: t.border),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppRadius.button),
                         ),
                       ),
                       onPressed: () => showTransactionEditorSheet(
                         context,
                         initialType: TransactionType.income,
                       ),
-                      icon: const Icon(Icons.add_circle_outline, size: 18),
+                      icon: Icon(
+                        Icons.add_circle_outline,
+                        size: 18,
+                        color: t.income,
+                      ),
                       label: const Text(
                         'Add Income',
                         style: TextStyle(fontWeight: FontWeight.w600),
@@ -283,34 +293,36 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
 
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Recent Transactions',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: MoneyDesignColors.textPrimary,
+                        color: t.textPrimary,
                       ),
                     ),
                   ),
                   TextButton(
                     style: TextButton.styleFrom(
-                      foregroundColor: MoneyDesignColors.tealPrimary,
                       visualDensity: VisualDensity.compact,
                     ),
                     onPressed: _openAllTransactions,
-                    child: const Text(
+                    child: Text(
                       'See All',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: t.isDark ? t.accent : t.primary,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
 
               if (transactionsAsync.isLoading)
                 const Padding(
@@ -321,9 +333,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: MoneyDesignColors.borderGrey),
+                    color: t.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: t.border),
                   ),
                   child: EmptyStateView(
                     icon: Icons.receipt_long_outlined,
@@ -340,9 +352,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
               else
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: MoneyDesignColors.borderGrey),
+                    color: t.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: t.border),
                   ),
                   child: Column(
                     children: [
@@ -363,10 +375,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
                           ),
                         ),
                         if (i < recentTransactions.length - 1)
-                          const Divider(
-                            height: 1,
-                            color: MoneyDesignColors.borderGrey,
-                          ),
+                          Divider(height: 1, color: t.border),
                       ],
                     ],
                   ),
@@ -458,6 +467,7 @@ class _CompactOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final periodLabel = switch (period) {
       FinancePeriod.daily => 'Today',
       FinancePeriod.weekly => 'This Week',
@@ -467,56 +477,56 @@ class _CompactOverviewCard extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: MoneyDesignColors.borderGrey),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: t.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Total Balance',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: MoneyDesignColors.mutedText,
+                    color: t.textSecondary,
                   ),
                 ),
               ),
               InkWell(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppRadius.small),
                 onTap: onCyclePeriod,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
+                    horizontal: 10,
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: MoneyDesignColors.offWhite,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: MoneyDesignColors.borderGrey),
+                    color: t.selected,
+                    borderRadius: BorderRadius.circular(AppRadius.small),
+                    border: Border.all(color: t.accent.withValues(alpha: 0.4)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         periodLabel,
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: MoneyDesignColors.tealPrimary,
+                          color: t.textPrimary,
                         ),
                       ),
                       const SizedBox(width: 2),
-                      const Icon(
-                        Icons.keyboard_arrow_down,
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
                         size: 14,
-                        color: MoneyDesignColors.tealPrimary,
+                        color: t.textPrimary,
                       ),
                     ],
                   ),
@@ -524,23 +534,23 @@ class _CompactOverviewCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               AppFormatters.currency(summary.balance, symbol: currencySymbol),
-              style: const TextStyle(
-                fontSize: 27,
+              style: TextStyle(
+                fontSize: 28,
                 fontWeight: FontWeight.w700,
-                color: MoneyDesignColors.tealPrimary,
-                letterSpacing: -0.4,
+                color: t.textPrimary,
+                letterSpacing: -0.5,
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: MoneyDesignColors.borderGrey),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
+          Divider(height: 1, color: t.border),
+          const SizedBox(height: AppSpacing.md),
           Row(
             children: [
               Expanded(
@@ -550,15 +560,11 @@ class _CompactOverviewCard extends StatelessWidget {
                     summary.totalIncome,
                     symbol: currencySymbol,
                   ),
-                  color: MoneyDesignColors.incomeGreen,
+                  color: t.income,
                   icon: Icons.south_west_rounded,
                 ),
               ),
-              Container(
-                width: 1,
-                height: 34,
-                color: MoneyDesignColors.borderGrey,
-              ),
+              Container(width: 1, height: 34, color: t.border),
               const SizedBox(width: 14),
               Expanded(
                 child: _OverviewMetric(
@@ -567,7 +573,7 @@ class _CompactOverviewCard extends StatelessWidget {
                     summary.totalExpense,
                     symbol: currencySymbol,
                   ),
-                  color: MoneyDesignColors.expenseRed,
+                  color: t.expense,
                   icon: Icons.north_east_rounded,
                 ),
               ),
@@ -594,21 +600,22 @@ class _OverviewMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Icon(icon, size: 13, color: color),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: MoneyDesignColors.mutedText,
+                  color: t.textSecondary,
                 ),
               ),
             ),
@@ -622,7 +629,7 @@ class _OverviewMetric extends StatelessWidget {
             amount,
             maxLines: 1,
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: color,
             ),
@@ -648,9 +655,14 @@ class _MinimalTransactionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final tx = row.transaction;
     final isIncome = tx.type == TransactionType.income;
     final categoryName = row.category?.name ?? 'Uncategorized';
+    final catColor = AppCategoryColors.forName(
+      categoryName,
+      storedColorValue: row.category?.colorValue,
+    );
     final dateStr = AppFormatters.relativeDay(tx.transactionDate);
 
     return InkWell(
@@ -661,24 +673,24 @@ class _MinimalTransactionRow extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: MoneyDesignColors.offWhite,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: MoneyDesignColors.borderGrey),
+                color: AppCategoryColors.iconBadgeBackground(
+                  isIncome ? t.income : catColor,
+                  t.brightness,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.small),
               ),
               child: Icon(
                 isIncome
                     ? Icons.arrow_downward_rounded
                     : Icons.arrow_upward_rounded,
-                size: 16,
-                color: isIncome
-                    ? MoneyDesignColors.incomeGreen
-                    : MoneyDesignColors.expenseRed,
+                size: 17,
+                color: isIncome ? t.income : catColor,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,10 +699,10 @@ class _MinimalTransactionRow extends StatelessWidget {
                     tx.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
-                      color: MoneyDesignColors.textPrimary,
+                      color: t.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -698,9 +710,9 @@ class _MinimalTransactionRow extends StatelessWidget {
                     '$categoryName · $dateStr',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: MoneyDesignColors.mutedText,
+                      color: t.textSecondary,
                     ),
                   ),
                 ],
@@ -712,9 +724,7 @@ class _MinimalTransactionRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
-                color: isIncome
-                    ? MoneyDesignColors.incomeGreen
-                    : MoneyDesignColors.expenseRed,
+                color: isIncome ? t.income : t.expense,
               ),
             ),
           ],
@@ -745,6 +755,7 @@ class _ManageCategoriesDialogState
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final categories = ref.watch(financeCategoriesProvider).value ?? [];
     return AlertDialog(
       title: const Text('Finance Categories'),
@@ -780,11 +791,8 @@ class _ManageCategoriesDialogState
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: MoneyDesignColors.tealPrimary,
-                    ),
                     onPressed: () async {
                       final name = _nameController.text.trim();
                       if (name.isEmpty) return;
@@ -792,9 +800,8 @@ class _ManageCategoriesDialogState
                             name: name,
                             type: _type,
                             budgetAmount: 0.0,
-                            colorValue: _type == TransactionType.income
-                                ? MoneyDesignColors.incomeGreen.toARGB32()
-                                : MoneyDesignColors.tealPrimary.toARGB32(),
+                            colorValue: AppCategoryColors.forName(name)
+                                .toARGB32(),
                           );
                       _nameController.clear();
                     },
@@ -802,17 +809,23 @@ class _ManageCategoriesDialogState
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               for (final cat in categories.where((c) => c.type == _type))
                 ListTile(
                   dense: true,
                   leading: CircleAvatar(
-                    radius: 8,
-                    backgroundColor: Color(cat.colorValue),
+                    radius: 7,
+                    backgroundColor: AppCategoryColors.forName(
+                      cat.name,
+                      storedColorValue: cat.colorValue,
+                    ),
                   ),
                   title: Text(cat.name),
                   trailing: cat.isDefault
-                      ? const Text('Default')
+                      ? Text(
+                          'Default',
+                          style: TextStyle(fontSize: 12, color: t.textSecondary),
+                        )
                       : IconButton(
                           icon: const Icon(Icons.delete_outline, size: 18),
                           onPressed: () => ref

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/daos/task_dao.dart';
 import '../../../core/database/tables/task_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/presentation/settings_screen.dart';
@@ -12,11 +13,7 @@ import '../viewmodel/task_viewmodel.dart';
 import 'add_task_screen.dart';
 import 'task_design_system.dart';
 
-/// Today's Tasks schedule screen matching the purple Tasks List mockup:
-/// - Back arrow to Dashboard + "Today's Tasks" + Search + Notification bell
-/// - Horizontal Date Selector strip with purple active card
-/// - Filter pills (All, To Do, In Progress, Completed)
-/// - Task cards with category badge, due time, overdue tag, checkbox & status toggle
+/// Today's Tasks schedule screen styled cleanly with Charcoal + Champagne tokens.
 class TasksScheduleView extends ConsumerStatefulWidget {
   const TasksScheduleView({
     super.key,
@@ -41,7 +38,7 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final workspace = ref.watch(taskWorkspaceProvider);
     final notifier = ref.read(taskWorkspaceProvider.notifier);
     final allTasks = ref.watch(allTasksStreamProvider).value ?? [];
@@ -50,7 +47,6 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
     final now = DateTime.now();
     final todayDay = DateTime(now.year, now.month, now.day);
 
-    // 14-day window centered around today (-2 days to +11 days)
     final dateStrip = List.generate(
       14,
       (i) => todayDay.add(Duration(days: i - 2)),
@@ -72,7 +68,6 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
         final due = row.task.dueDate;
         final isTodayTarget = target == todayDay;
         if (due == null) {
-          // Keep unscheduled tasks visible on Today so quick tasks are never lost.
           if (!isTodayTarget) return false;
         } else {
           final dueDay = DateTime(due.year, due.month, due.day);
@@ -127,7 +122,7 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                 onPressed: widget.onBackToDashboard,
                 icon: Icon(
                   Icons.arrow_back_rounded,
-                  color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                  color: t.textPrimary,
                 ),
               ),
               Expanded(
@@ -137,7 +132,7 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
@@ -154,7 +149,7 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                 },
                 icon: Icon(
                   _showSearch ? Icons.close_rounded : Icons.search_rounded,
-                  color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                  color: t.textPrimary,
                 ),
               ),
               TaskNotificationButton(
@@ -162,7 +157,8 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                 onPressed: () => showTaskAlertsSheet(
                   context,
                   allTasks,
-                  onSelectTask: (t) => openAddTaskScreen(context, existing: t),
+                  onSelectTask: (task) =>
+                      openAddTaskScreen(context, existing: task),
                 ),
               ),
               IconButton(
@@ -171,7 +167,7 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                     openScopedSettings(context, SettingsScope.tasks),
                 icon: Icon(
                   Icons.settings_outlined,
-                  color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                  color: t.textPrimary,
                   size: 21,
                 ),
               ),
@@ -181,19 +177,24 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
 
         if (_showSearch)
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              10,
+            ),
             child: TextField(
               controller: _searchController,
               onChanged: notifier.setSearchQuery,
               decoration: InputDecoration(
                 hintText: 'Search tasks by title or notes...',
-                prefixIcon: const Icon(Icons.search, size: 19),
+                prefixIcon: const Icon(Icons.search_rounded, size: 19),
                 isDense: true,
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1D192B) : Colors.white,
+                fillColor: t.surface,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(AppRadius.input),
+                  borderSide: BorderSide(color: t.border),
                 ),
               ),
             ),
@@ -201,9 +202,9 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
 
         // Horizontal Date Selector
         SizedBox(
-          height: 86,
+          height: 92,
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             scrollDirection: Axis.horizontal,
             itemCount: dateStrip.length + 1,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
@@ -235,16 +236,16 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
         ),
         const SizedBox(height: 14),
 
-        // Status Filter Tabs
+        // Status Filter Pills
         SizedBox(
           height: 38,
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             scrollDirection: Axis.horizontal,
             children: [
               for (final tab in TaskScheduleTab.values)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: _ScheduleFilterPill(
                     label: switch (tab) {
                       TaskScheduleTab.all => 'All',
@@ -260,15 +261,15 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
               if (activeProject != null)
                 InputChip(
                   label: Text(activeProject.name),
-                  backgroundColor: TaskDesignColors.primarySoft,
+                  backgroundColor: t.selected,
                   onDeleted: () => notifier.setProjectFilter(null),
                 ),
               if (workspace.overdueOnly)
                 InputChip(
                   label: const Text('Overdue'),
-                  backgroundColor: TaskDesignColors.overdueBg,
-                  labelStyle: const TextStyle(
-                    color: TaskDesignColors.overdueText,
+                  backgroundColor: t.expense.withValues(alpha: 0.14),
+                  labelStyle: TextStyle(
+                    color: t.expense,
                     fontWeight: FontWeight.w600,
                   ),
                   onDeleted: () => notifier.setOverdueOnly(false),
@@ -276,14 +277,14 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
 
         // Task List
         Expanded(
           child: filtered.isEmpty
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -291,13 +292,15 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                           width: 64,
                           height: 64,
                           decoration: BoxDecoration(
-                            color: TaskDesignColors.primarySoft,
-                            borderRadius: BorderRadius.circular(20),
+                            color: t.selected,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: t.border),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.task_alt_rounded,
                             size: 32,
-                            color: TaskDesignColors.primary,
+                            color: t.primary,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -306,9 +309,7 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isDark
-                                ? Colors.white
-                                : TaskDesignColors.textPrimary,
+                            color: t.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -316,10 +317,8 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                           'Tap + to create a new task or switch to "All Dates".',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
-                            color: isDark
-                                ? Colors.white60
-                                : TaskDesignColors.textSecondary,
+                            fontSize: 13.5,
+                            color: t.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -332,9 +331,6 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                             ),
                             const SizedBox(width: 10),
                             FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: TaskDesignColors.primary,
-                              ),
                               onPressed: () => openAddTaskScreen(
                                 context,
                                 initialCategoryId: workspace.projectId,
@@ -349,9 +345,15 @@ class _TasksScheduleViewState extends ConsumerState<TasksScheduleView> {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 104),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    4,
+                    AppSpacing.lg,
+                    104,
+                  ),
                   itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     final row = filtered[index];
                     return _ScheduleTaskCard(
@@ -410,37 +412,22 @@ class _DateSelectorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return Material(
-      color: selected
-          ? TaskDesignColors.primary
-          : (isDark ? const Color(0xFF1D192B) : Colors.white),
-      borderRadius: BorderRadius.circular(16),
+      color: selected ? t.selected : t.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: onTap,
         child: Container(
-          width: 60,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+          width: 62,
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: TaskDesignColors.primary.withValues(alpha: 0.28),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
-                    ),
-                  ]
-                : (isDark
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+              color: selected ? t.accent : t.border,
+              width: selected ? 1.4 : 1,
+            ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -451,11 +438,7 @@ class _DateSelectorTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w500,
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.85)
-                      : (isDark
-                          ? Colors.white60
-                          : TaskDesignColors.textSecondary),
+                  color: selected ? t.textPrimary : t.textSecondary,
                 ),
               ),
               const SizedBox(height: 2),
@@ -465,9 +448,7 @@ class _DateSelectorTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: selected
-                      ? Colors.white
-                      : (isDark ? Colors.white : TaskDesignColors.textPrimary),
+                  color: t.textPrimary,
                 ),
               ),
               const SizedBox(height: 2),
@@ -477,11 +458,7 @@ class _DateSelectorTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w500,
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.85)
-                      : (isDark
-                          ? Colors.white60
-                          : TaskDesignColors.textSecondary),
+                  color: selected ? t.textPrimary : t.textSecondary,
                 ),
               ),
             ],
@@ -505,26 +482,28 @@ class _ScheduleFilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return Material(
-      color: selected
-          ? TaskDesignColors.primary
-          : (isDark ? const Color(0xFF231D35) : TaskDesignColors.primarySoft),
-      borderRadius: BorderRadius.circular(12),
+      color: selected ? t.selected : t.surface,
+      borderRadius: BorderRadius.circular(AppRadius.button),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.button),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.button),
+            border: Border.all(
+              color: selected ? t.accent : t.border,
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
           child: Center(
             child: Text(
               label,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: selected
-                    ? Colors.white
-                    : (isDark ? Colors.white70 : TaskDesignColors.primary),
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? t.textPrimary : t.textSecondary,
               ),
             ),
           ),
@@ -551,11 +530,9 @@ class _ScheduleTaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final task = row.task;
-    final catColor = row.category != null
-        ? Color(row.category!.colorValue)
-        : TaskDesignColors.primary;
+    final catColor = taskCategoryAccentColor(row.category, t);
     final now = DateTime.now();
     final isOverdue =
         !task.isCompleted && task.dueDate != null && task.dueDate!.isBefore(now);
@@ -564,30 +541,23 @@ class _ScheduleTaskCard extends StatelessWidget {
         task.isCompleted ? TaskStatus.completed : task.status;
 
     return Material(
-      color: isDark ? const Color(0xFF1D192B) : Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      color: t.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: onTap,
         onLongPress: onDelete,
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: const Color(0xFF5F33E1).withValues(alpha: 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+              color: isOverdue ? t.expense.withValues(alpha: 0.45) : t.border,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top row: Category name + Pastel Icon Badge
               Row(
                 children: [
                   Expanded(
@@ -598,9 +568,7 @@ class _ScheduleTaskCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: isDark
-                            ? Colors.white60
-                            : TaskDesignColors.textSecondary,
+                        color: t.textSecondary,
                       ),
                     ),
                   ),
@@ -613,16 +581,16 @@ class _ScheduleTaskCard extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: taskPriorityColor(task.priority)
-                            .withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(999),
+                        color: taskPriorityColor(task.priority, t)
+                            .withValues(alpha: t.isDark ? 0.22 : 0.14),
+                        borderRadius: BorderRadius.circular(AppRadius.small),
                       ),
                       child: Text(
                         taskPriorityLabel(task.priority),
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
-                          color: taskPriorityColor(task.priority),
+                          color: taskPriorityColor(task.priority, t),
                         ),
                       ),
                     ),
@@ -632,23 +600,18 @@ class _ScheduleTaskCard extends StatelessWidget {
                     icon: taskGroupIconData(row.category?.iconName),
                     size: 28,
                     iconSize: 15,
-                    borderRadius: 8,
+                    borderRadius: AppRadius.small,
                   ),
                 ],
               ),
               const SizedBox(height: 6),
 
-              // Middle: Checkbox + Task Title & Description
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Checkbox(
                     value: task.isCompleted,
-                    activeColor: TaskDesignColors.primary,
                     visualDensity: VisualDensity.compact,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5),
-                    ),
                     onChanged: (_) => onToggleDone(),
                   ),
                   Expanded(
@@ -663,12 +626,8 @@ class _ScheduleTaskCard extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: task.isCompleted
-                                ? (isDark
-                                    ? Colors.white54
-                                    : TaskDesignColors.textSecondary)
-                                : (isDark
-                                    ? Colors.white
-                                    : TaskDesignColors.textPrimary),
+                                ? t.textSecondary
+                                : t.textPrimary,
                             decoration: task.isCompleted
                                 ? TextDecoration.lineThrough
                                 : null,
@@ -683,9 +642,7 @@ class _ScheduleTaskCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark
-                                  ? Colors.white60
-                                  : TaskDesignColors.textSecondary,
+                              color: t.textSecondary,
                             ),
                           ),
                         ],
@@ -694,17 +651,14 @@ class _ScheduleTaskCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
 
-              // Bottom row: Clock + Time/Due Date & Status Pill
               Row(
                 children: [
                   Icon(
                     Icons.access_time_filled_rounded,
                     size: 15,
-                    color: isOverdue
-                        ? TaskDesignColors.overdueText
-                        : TaskDesignColors.primaryLight,
+                    color: isOverdue ? t.expense : t.accent,
                   ),
                   const SizedBox(width: 5),
                   Expanded(
@@ -718,12 +672,10 @@ class _ScheduleTaskCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight:
                             isOverdue ? FontWeight.w700 : FontWeight.w500,
-                        color: isOverdue
-                            ? TaskDesignColors.overdueText
-                            : TaskDesignColors.primary,
+                        color: isOverdue ? t.expense : t.textSecondary,
                       ),
                     ),
                   ),

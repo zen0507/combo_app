@@ -3,33 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../data/finance_repository.dart';
 
-/// Shared minimal palette for the Finance / Money module.
-class MoneyDesignColors {
-  MoneyDesignColors._();
-
-  static const Color tealTop = Color(0xFF1F6B64);
-  static const Color tealBottom = Color(0xFF185650);
-  static const Color tealPrimary = Color(0xFF1B5E58);
-  static const Color tealCard = Color(0xFF1B5E58);
-  static const Color background = Color(0xFFF7F9F9);
-  static const Color offWhite = Color(0xFFF7F9F9);
-  static const Color tileBg = Color(0xFFF0F4F3);
-  static const Color softRowBg = Color(0xFFFFFFFF);
-  static const Color textPrimary = Color(0xFF1A2221);
-  static const Color incomeGreen = Color(0xFF1D7A4C);
-  static const Color expenseRed = Color(0xFFC64545);
-  static const Color borderGrey = Color(0xFFE1E7E6);
-  static const Color mutedText = Color(0xFF64706F);
-}
-
-/// Statistics view matching Image 3:
-/// - `Day` / `Week` / `Month` / `Year` period selector pills
-/// - `Expense v` / `Income v` outlined dropdown
-/// - Smooth curved #2F7E79 area LineChart with callout tooltip
-/// - `Top Spending` section with highlighted #2F7E79 active card
+/// Financial Statistics & Trends view styled with Charcoal + Champagne tokens.
 class FinanceStatisticsView extends StatefulWidget {
   const FinanceStatisticsView({
     super.key,
@@ -64,13 +42,14 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final series = FinanceRepository.buildSeriesPoints(
       widget.transactions,
       widget.chartType,
       widget.period,
     );
     final topEntries = widget.transactions
-        .where((t) => t.transaction.type == widget.chartType)
+        .where((tx) => tx.transaction.type == widget.chartType)
         .toList()
       ..sort(
         (a, b) => _sortDescending
@@ -86,32 +65,34 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
       10,
       (prev, e) => e.amount > prev ? e.amount : prev,
     );
+    final lineColor =
+        widget.chartType == TransactionType.income ? t.income : t.accent;
 
     return Scaffold(
-      backgroundColor: MoneyDesignColors.background,
+      backgroundColor: t.background,
       appBar: AppBar(
-        backgroundColor: MoneyDesignColors.background,
+        backgroundColor: t.surface,
         elevation: 0,
         leading: IconButton(
           tooltip: 'Back to Money',
-          icon: const Icon(Icons.chevron_left, color: Color(0xFF222222)),
+          icon: Icon(Icons.chevron_left_rounded, color: t.textPrimary),
           onPressed: widget.onBack,
         ),
         centerTitle: true,
-        title: const Text(
+        title: Text(
           'Financial Reports',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: MoneyDesignColors.textPrimary,
+            color: t.textPrimary,
           ),
         ),
         actions: [
           IconButton(
             tooltip: 'Manage Categories',
-            icon: const Icon(
+            icon: Icon(
               Icons.tune_rounded,
-              color: Color(0xFF222222),
+              color: t.textPrimary,
               size: 20,
             ),
             onPressed: widget.onOpenCategories,
@@ -119,7 +100,12 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
         children: [
           // Period Pills: Day | Week | Month | Year (All)
           Row(
@@ -147,31 +133,32 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpacing.lg),
 
-          // Right-aligned Expense / Income dropdown
+          // Right-aligned Expense / Income selector
           Align(
             alignment: Alignment.centerRight,
             child: Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: MoneyDesignColors.borderGrey),
+                color: t.surface,
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                border: Border.all(color: t.border),
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<TransactionType>(
                   value: widget.chartType,
-                  icon: const Icon(
-                    Icons.keyboard_arrow_down,
+                  dropdownColor: t.surface,
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
                     size: 18,
-                    color: MoneyDesignColors.mutedText,
+                    color: t.textSecondary,
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: MoneyDesignColors.mutedText,
+                    color: t.textPrimary,
                   ),
                   onChanged: (v) {
                     if (v != null) widget.onChartTypeChanged(v);
@@ -190,119 +177,124 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
 
-          // Smooth curved area LineChart
-          SizedBox(
-            height: 200,
-            child: LineChart(
-              LineChartData(
-                minY: 0,
-                maxY: maxY * 1.25,
-                gridData: const FlGridData(show: false),
-                borderData: FlBorderData(show: false),
-                lineTouchData: LineTouchData(
-                  touchTooltipData: LineTouchTooltipData(
-                    getTooltipColor: (_) => const Color(0xFFF2F7F6),
-                    tooltipBorder: const BorderSide(
-                      color: MoneyDesignColors.tealPrimary,
-                      width: 1,
-                    ),
-                    getTooltipItems: (spots) {
-                      return spots
-                          .map(
-                            (s) => LineTooltipItem(
-                              AppFormatters.currency(
-                                s.y,
-                                symbol: widget.currencySymbol,
+          // Smooth curved area LineChart inside clean card
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 18, 16, 10),
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: t.border),
+            ),
+            child: SizedBox(
+              height: 196,
+              child: LineChart(
+                LineChartData(
+                  minY: 0,
+                  maxY: maxY * 1.25,
+                  gridData: const FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                  lineTouchData: LineTouchData(
+                    touchTooltipData: LineTouchTooltipData(
+                      getTooltipColor: (_) => t.surfaceSecondary,
+                      tooltipBorder: BorderSide(color: t.accent, width: 1),
+                      getTooltipItems: (spots) {
+                        return spots
+                            .map(
+                              (s) => LineTooltipItem(
+                                AppFormatters.currency(
+                                  s.y,
+                                  symbol: widget.currencySymbol,
+                                ),
+                                TextStyle(
+                                  color: t.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
                               ),
-                              const TextStyle(
-                                color: MoneyDesignColors.tealPrimary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          )
-                          .toList();
-                    },
-                  ),
-                ),
-                titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  leftTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      interval: 1,
-                      reservedSize: 28,
-                      getTitlesWidget: (value, meta) {
-                        final idx = value.toInt();
-                        if (idx < 0 || idx >= series.length) {
-                          return const SizedBox.shrink();
-                        }
-                        if (series.length > 5 &&
-                            idx % 2 != 0 &&
-                            idx != series.length - 1) {
-                          return const SizedBox.shrink();
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            series[idx].label,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: MoneyDesignColors.mutedText,
-                            ),
-                          ),
-                        );
+                            )
+                            .toList();
                       },
                     ),
                   ),
-                ),
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: [
-                      for (var i = 0; i < series.length; i++)
-                        FlSpot(i.toDouble(), series[i].amount),
-                    ],
-                    isCurved: true,
-                    curveSmoothness: 0.38,
-                    color: MoneyDesignColors.tealPrimary,
-                    barWidth: 2.2,
-                    dotData: FlDotData(
-                      show: true,
-                      getDotPainter: (spot, pct, bar, idx) =>
-                          FlDotCirclePainter(
-                        radius: idx == series.length - 1 ? 5 : 3,
-                        color: MoneyDesignColors.tealPrimary,
-                        strokeWidth: 2.5,
-                        strokeColor: Colors.white,
-                      ),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
                     ),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          MoneyDesignColors.tealPrimary.withValues(alpha: 0.28),
-                          MoneyDesignColors.tealPrimary.withValues(alpha: 0.0),
-                        ],
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    leftTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        interval: 1,
+                        reservedSize: 28,
+                        getTitlesWidget: (value, meta) {
+                          final idx = value.toInt();
+                          if (idx < 0 || idx >= series.length) {
+                            return const SizedBox.shrink();
+                          }
+                          if (series.length > 5 &&
+                              idx % 2 != 0 &&
+                              idx != series.length - 1) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              series[idx].label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: t.textSecondary,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),
-                ],
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: [
+                        for (var i = 0; i < series.length; i++)
+                          FlSpot(i.toDouble(), series[i].amount),
+                      ],
+                      isCurved: true,
+                      curveSmoothness: 0.38,
+                      color: lineColor,
+                      barWidth: 2.4,
+                      dotData: FlDotData(
+                        show: true,
+                        getDotPainter: (spot, pct, bar, idx) =>
+                            FlDotCirclePainter(
+                          radius: idx == series.length - 1 ? 5 : 3,
+                          color: lineColor,
+                          strokeWidth: 2,
+                          strokeColor: t.surface,
+                        ),
+                      ),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            lineColor.withValues(alpha: 0.25),
+                            lineColor.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpacing.xl),
 
           // Top Spending / Top Income header + Sort toggle
           Row(
@@ -312,10 +304,10 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
                   widget.chartType == TransactionType.expense
                       ? 'Top Spending'
                       : 'Top Income',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF222222),
+                    fontWeight: FontWeight.w700,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
@@ -323,22 +315,22 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
                 tooltip: 'Sort',
                 onPressed: () =>
                     setState(() => _sortDescending = !_sortDescending),
-                icon: const Icon(
+                icon: Icon(
                   Icons.swap_vert_rounded,
-                  color: MoneyDesignColors.mutedText,
+                  color: t.textSecondary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
 
           if (topEntries.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text(
                   'No transactions in this period yet.',
-                  style: TextStyle(color: MoneyDesignColors.mutedText),
+                  style: TextStyle(color: t.textSecondary),
                 ),
               ),
             )
@@ -353,7 +345,7 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
                   widget.onTapEntry(topEntries[i]);
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.md),
             ],
         ],
       ),
@@ -374,24 +366,24 @@ class _PeriodTabPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: selected
-                ? MoneyDesignColors.tealPrimary
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            color: selected ? t.selected : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.button),
+            border: selected ? Border.all(color: t.accent) : null,
           ),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? Colors.white : MoneyDesignColors.mutedText,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? t.textPrimary : t.textSecondary,
             ),
           ),
         ),
@@ -415,8 +407,13 @@ class _TopSpendingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final tx = row.transaction;
     final isIncome = tx.type == TransactionType.income;
+    final catColor = AppCategoryColors.forName(
+      row.category?.name ?? 'Others',
+      storedColorValue: row.category?.colorValue,
+    );
 
     return GestureDetector(
       onTap: onTap,
@@ -424,41 +421,33 @@ class _TopSpendingTile extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
-          color: highlighted
-              ? MoneyDesignColors.tealPrimary
-              : MoneyDesignColors.softRowBg,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: highlighted
-              ? [
-                  BoxShadow(
-                    color: MoneyDesignColors.tealPrimary.withValues(alpha: 0.28),
-                    blurRadius: 16,
-                    offset: const Offset(0, 8),
-                  ),
-                ]
-              : null,
+          color: highlighted ? t.selected : t.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(
+            color: highlighted ? t.accent : t.border,
+          ),
         ),
         child: Row(
           children: [
             Container(
-              width: 42,
-              height: 42,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: highlighted
-                    ? Colors.white.withValues(alpha: 0.2)
-                    : MoneyDesignColors.tileBg,
-                borderRadius: BorderRadius.circular(12),
+                color: AppCategoryColors.iconBadgeBackground(
+                  catColor,
+                  t.brightness,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.small),
               ),
               child: Icon(
                 isIncome
                     ? Icons.account_balance_wallet_outlined
                     : Icons.receipt_long_outlined,
-                size: 20,
-                color:
-                    highlighted ? Colors.white : MoneyDesignColors.tealPrimary,
+                size: 19,
+                color: catColor,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,8 +459,7 @@ class _TopSpendingTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color:
-                          highlighted ? Colors.white : const Color(0xFF222222),
+                      color: t.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -479,25 +467,19 @@ class _TopSpendingTile extends StatelessWidget {
                     AppFormatters.relativeDay(tx.transactionDate),
                     style: TextStyle(
                       fontSize: 12,
-                      color: highlighted
-                          ? Colors.white.withValues(alpha: 0.85)
-                          : MoneyDesignColors.mutedText,
+                      color: t.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               '${isIncome ? '+ ' : '- '}${AppFormatters.currency(tx.amount, symbol: currencySymbol)}',
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 15.5,
                 fontWeight: FontWeight.w700,
-                color: highlighted
-                    ? Colors.white
-                    : (isIncome
-                        ? MoneyDesignColors.incomeGreen
-                        : MoneyDesignColors.expenseRed),
+                color: isIncome ? t.income : t.expense,
               ),
             ),
           ],

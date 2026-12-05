@@ -258,7 +258,7 @@ void main() {
       ),
       findsNothing,
     );
-    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Back'));

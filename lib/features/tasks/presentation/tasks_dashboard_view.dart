@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/daos/task_dao.dart';
 import '../../../core/database/tables/task_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../data/task_repository.dart';
 import '../viewmodel/task_viewmodel.dart';
@@ -10,11 +11,7 @@ import 'add_project_screen.dart';
 import 'add_task_screen.dart';
 import 'task_design_system.dart';
 
-/// Main Tasks Dashboard matching the purple Tasks Overview reference mockup:
-/// - Header greeting + Notification bell
-/// - Purple Progress Banner Card with "View Tasks" CTA & Circular % Ring
-/// - In Progress horizontal pastel cards
-/// - Task Groups (Projects) cards with completion percentages + Add/Edit/Delete
+/// Main Tasks Dashboard styled cleanly with Charcoal + Champagne tokens.
 class TasksDashboardView extends ConsumerWidget {
   const TasksDashboardView({
     super.key,
@@ -29,7 +26,7 @@ class TasksDashboardView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final allTasks = ref.watch(allTasksStreamProvider).value ?? [];
     final projectSummaries = ref.watch(taskProjectSummariesProvider);
 
@@ -37,7 +34,6 @@ class TasksDashboardView extends ConsumerWidget {
     final todayStart = DateTime(now.year, now.month, now.day);
     final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
 
-    // Today's summary stats (tasks due today or active unscheduled)
     final todayTasks = allTasks.where((row) {
       final d = row.task.dueDate;
       if (d == null) return true;
@@ -71,41 +67,42 @@ class TasksDashboardView extends ConsumerWidget {
         allTasks.any((r) => !r.task.isCompleted && r.task.reminderAt != null);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 104),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        10,
+        AppSpacing.lg,
+        104,
+      ),
       children: [
-        // 1. Header with Greeting + View Schedule + Notifications
+        // 1. Header with Greeting + Schedule + Notifications + Settings
         Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: TaskDesignColors.primarySoft,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: TaskDesignColors.primary.withValues(alpha: 0.2),
-                ),
+                color: t.selected,
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                border: Border.all(color: t.accent.withValues(alpha: 0.45)),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.task_alt_rounded,
-                color: TaskDesignColors.primary,
-                size: 24,
+                color: t.primary,
+                size: 22,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Hello · Offline Workspace',
+                    'Offline Workspace',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: isDark
-                          ? Colors.white70
-                          : TaskDesignColors.textSecondary,
+                      color: t.textSecondary,
                     ),
                   ),
                   Text(
@@ -113,10 +110,10 @@ class TasksDashboardView extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      color:
-                          isDark ? Colors.white : TaskDesignColors.textPrimary,
+                      color: t.textPrimary,
+                      letterSpacing: -0.3,
                     ),
                   ),
                 ],
@@ -125,14 +122,17 @@ class TasksDashboardView extends ConsumerWidget {
             IconButton(
               tooltip: 'Schedule & Date View',
               style: IconButton.styleFrom(
-                backgroundColor:
-                    isDark ? const Color(0xFF1D192B) : Colors.white,
+                backgroundColor: t.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  side: BorderSide(color: t.border),
+                ),
               ),
               onPressed: onOpenSchedule,
-              icon: const Icon(
+              icon: Icon(
                 Icons.calendar_month_rounded,
-                color: TaskDesignColors.primary,
-                size: 21,
+                color: t.textPrimary,
+                size: 20,
               ),
             ),
             TaskNotificationButton(
@@ -152,16 +152,16 @@ class TasksDashboardView extends ConsumerWidget {
                   openScopedSettings(context, SettingsScope.tasks),
               icon: Icon(
                 Icons.settings_outlined,
-                color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                color: t.textPrimary,
                 size: 21,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.lg),
 
-        // 2. Purple Progress Banner Card
-        _PurpleProgressCard(
+        // 2. Balanced Charcoal + Champagne Progress Banner Card
+        _TasksProgressBanner(
           totalCount: totalCount,
           completedCount: completedCount,
           remainingCount: remainingCount,
@@ -170,44 +170,42 @@ class TasksDashboardView extends ConsumerWidget {
         ),
 
         if (overdueCount > 0) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
           InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.button),
             onTap: onOpenOverdueTasks,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: TaskDesignColors.overdueBg,
-                borderRadius: BorderRadius.circular(14),
+                color: t.expense.withValues(alpha: t.isDark ? 0.20 : 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                border: Border.all(color: t.expense.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.warning_amber_rounded,
-                    color: TaskDesignColors.overdueText,
+                    color: t.expense,
                     size: 20,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       '$overdueCount overdue ${overdueCount == 1 ? 'task needs' : 'tasks need'} attention',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: TaskDesignColors.overdueText,
+                        color: t.expense,
                       ),
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: TaskDesignColors.overdueText,
-                  ),
+                  Icon(Icons.chevron_right_rounded, color: t.expense),
                 ],
               ),
             ),
           ),
         ],
-        const SizedBox(height: 22),
+        const SizedBox(height: AppSpacing.xl),
 
         // 3. In Progress Section
         _DashboardSectionHeader(
@@ -225,7 +223,7 @@ class TasksDashboardView extends ConsumerWidget {
                     projectId: () => null,
                   ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         if (inProgressTasks.isEmpty)
           _EmptyDashedBanner(
             icon: Icons.bolt_rounded,
@@ -243,7 +241,7 @@ class TasksDashboardView extends ConsumerWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: inProgressTasks.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
               itemBuilder: (context, index) {
                 final row = inProgressTasks[index];
                 return _InProgressTaskCard(
@@ -259,7 +257,7 @@ class TasksDashboardView extends ConsumerWidget {
               },
             ),
           ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.xl),
 
         // 4. Task Groups / Projects Section
         _DashboardSectionHeader(
@@ -268,7 +266,7 @@ class TasksDashboardView extends ConsumerWidget {
           trailingLabel: '+ Project',
           onTrailingTap: () => openAddProjectScreen(context),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         if (projectSummaries.isEmpty)
           _EmptyDashedBanner(
             icon: Icons.folder_copy_outlined,
@@ -286,15 +284,15 @@ class TasksDashboardView extends ConsumerWidget {
                 existing: summary.category,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
           ],
       ],
     );
   }
 }
 
-class _PurpleProgressCard extends StatelessWidget {
-  const _PurpleProgressCard({
+class _TasksProgressBanner extends StatelessWidget {
+  const _TasksProgressBanner({
     required this.totalCount,
     required this.completedCount,
     required this.remainingCount,
@@ -310,6 +308,7 @@ class _PurpleProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final headline = totalCount == 0
         ? 'Plan your day\nwith Abacus'
         : progressFraction >= 1.0
@@ -318,25 +317,19 @@ class _PurpleProgressCard extends StatelessWidget {
                 ? "Your today's task\nalmost done!"
                 : "Keep going with\ntoday's tasks!";
 
+    // Charcoal hero banner in Light mode; elevated Charcoal surface with Champagne ring in Dark mode
+    final bannerBg = t.isDark ? t.surface : t.primary;
+    const bannerTitleColor = Color(0xFFF3F0E8);
+    final bannerSubColor = bannerTitleColor.withValues(alpha: 0.78);
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF5F33E1),
-            Color(0xFF774FF0),
-          ],
+        color: bannerBg,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(
+          color: t.isDark ? t.border : t.primary,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: TaskDesignColors.primary.withValues(alpha: 0.30),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -347,10 +340,10 @@ class _PurpleProgressCard extends StatelessWidget {
                 Text(
                   headline,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     height: 1.3,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    color: bannerTitleColor,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -359,29 +352,30 @@ class _PurpleProgressCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12.5,
+                    color: bannerSubColor,
                   ),
                 ),
                 const SizedBox(height: 14),
                 FilledButton(
                   key: const Key('tasks_view_schedule_btn'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: TaskDesignColors.primary,
+                    backgroundColor: t.isDark ? t.accent : t.surface,
+                    foregroundColor: const Color(0xFF202522),
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 10,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.button),
                     ),
                   ),
                   onPressed: onViewTasks,
                   child: const Text(
                     'View Tasks',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -394,9 +388,9 @@ class _PurpleProgressCard extends StatelessWidget {
             progress: progressFraction,
             size: 82,
             strokeWidth: 7.5,
-            activeColor: Colors.white,
-            trackColor: Colors.white.withValues(alpha: 0.24),
-            labelColor: Colors.white,
+            activeColor: t.accent,
+            trackColor: bannerTitleColor.withValues(alpha: 0.18),
+            labelColor: bannerTitleColor,
             fontSize: 16,
           ),
         ],
@@ -420,7 +414,7 @@ class _DashboardSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return Row(
       children: [
         Expanded(
@@ -434,34 +428,34 @@ class _DashboardSectionHeader extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: TaskDesignColors.primarySoft,
-                  borderRadius: BorderRadius.circular(999),
+                  color: t.selected,
+                  borderRadius: BorderRadius.circular(AppRadius.small),
+                  border: Border.all(color: t.border),
                 ),
                 child: Text(
                   '$count',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: TaskDesignColors.primary,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         TextButton(
           onPressed: onTrailingTap,
           style: TextButton.styleFrom(
-            foregroundColor: TaskDesignColors.primary,
             visualDensity: VisualDensity.compact,
           ),
           child: Text(
@@ -487,32 +481,19 @@ class _InProgressTaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final catColor = row.category != null
-        ? Color(row.category!.colorValue)
-        : TaskDesignColors.primary;
-    final bgColor = isDark
-        ? Color.alphaBlend(
-            catColor.withValues(alpha: 0.18),
-            const Color(0xFF1D192B),
-          )
-        : Color.alphaBlend(
-            catColor.withValues(alpha: 0.09),
-            Colors.white,
-          );
+    final t = context.tokens;
+    final catColor = taskCategoryAccentColor(row.category, t);
 
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       onTap: onTap,
       child: Container(
         width: 214,
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: catColor.withValues(alpha: 0.16),
-          ),
+          color: t.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: t.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -527,23 +508,21 @@ class _InProgressTaskCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? Colors.white70
-                          : TaskDesignColors.textSecondary,
+                      color: t.textSecondary,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 TaskGroupIconBadge(
                   color: catColor,
                   icon: taskGroupIconData(row.category?.iconName),
                   size: 30,
                   iconSize: 16,
-                  borderRadius: 9,
+                  borderRadius: AppRadius.small,
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               row.task.title,
               maxLines: 2,
@@ -551,7 +530,7 @@ class _InProgressTaskCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : TaskDesignColors.textPrimary,
+                color: t.textPrimary,
               ),
             ),
             if (row.task.description != null &&
@@ -562,19 +541,18 @@ class _InProgressTaskCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
-                  color:
-                      isDark ? Colors.white60 : TaskDesignColors.textSecondary,
+                  fontSize: 12,
+                  color: t.textSecondary,
                 ),
               ),
             ],
             const Spacer(),
             ClipRRect(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: 0.55,
-                minHeight: 6,
-                backgroundColor: catColor.withValues(alpha: 0.16),
+                minHeight: 5,
+                backgroundColor: t.surfaceSecondary,
                 valueColor: AlwaysStoppedAnimation<Color>(catColor),
               ),
             ),
@@ -585,9 +563,9 @@ class _InProgressTaskCard extends StatelessWidget {
                 Text(
                   'In Progress',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: catColor,
+                    color: t.warning,
                   ),
                 ),
                 GestureDetector(
@@ -595,9 +573,9 @@ class _InProgressTaskCard extends StatelessWidget {
                   child: Text(
                     'Mark done',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : TaskDesignColors.primary,
+                      color: t.accent,
                     ),
                   ),
                 ),
@@ -623,28 +601,20 @@ class _ProjectGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final catColor = Color(summary.category.colorValue);
+    final t = context.tokens;
+    final catColor = taskCategoryAccentColor(summary.category, t);
 
     return Material(
-      color: isDark ? const Color(0xFF1D192B) : Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      color: t.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: const Color(0xFF5F33E1).withValues(alpha: 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: t.border),
           ),
           child: Row(
             children: [
@@ -653,7 +623,7 @@ class _ProjectGroupCard extends StatelessWidget {
                 icon: taskGroupIconData(summary.category.iconName),
                 size: 44,
                 iconSize: 22,
-                borderRadius: 13,
+                borderRadius: AppRadius.button,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -665,11 +635,9 @@ class _ProjectGroupCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? Colors.white
-                            : TaskDesignColors.textPrimary,
+                        color: t.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -678,10 +646,8 @@ class _ProjectGroupCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? Colors.white60
-                            : TaskDesignColors.textSecondary,
+                        fontSize: 12.5,
+                        color: t.textSecondary,
                       ),
                     ),
                   ],
@@ -693,8 +659,7 @@ class _ProjectGroupCard extends StatelessWidget {
                 icon: Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color:
-                      isDark ? Colors.white60 : TaskDesignColors.textSecondary,
+                  color: t.textSecondary,
                 ),
               ),
               const SizedBox(width: 4),
@@ -703,9 +668,8 @@ class _ProjectGroupCard extends StatelessWidget {
                 size: 46,
                 strokeWidth: 4.5,
                 activeColor: catColor,
-                trackColor: catColor.withValues(alpha: 0.16),
-                labelColor:
-                    isDark ? Colors.white : TaskDesignColors.textPrimary,
+                trackColor: t.surfaceSecondary,
+                labelColor: t.textPrimary,
                 fontSize: 11,
               ),
             ],
@@ -731,42 +695,36 @@ class _EmptyDashedBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1D192B) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: TaskDesignColors.borderLight.withValues(alpha: isDark ? 0.2 : 1),
-        ),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: t.border),
       ),
       child: Row(
         children: [
           TaskGroupIconBadge(
-            color: TaskDesignColors.primary,
+            color: t.primary,
             icon: icon,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               message,
               style: TextStyle(
                 fontSize: 12.5,
-                color:
-                    isDark ? Colors.white70 : TaskDesignColors.textSecondary,
+                color: t.textSecondary,
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           TextButton(
             onPressed: onTap,
             child: Text(
               actionLabel,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: TaskDesignColors.primary,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],

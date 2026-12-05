@@ -3,8 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/app_theme.dart';
 
-/// Persistent bottom navigation shell styled with per-tab module palettes.
-/// Uses minHeight so Android font scaling never triggers vertical overflows.
+/// Persistent bottom navigation shell styled cleanly with Charcoal + Champagne tokens.
 class MainShellScaffold extends StatelessWidget {
   const MainShellScaffold({
     super.key,
@@ -22,66 +21,55 @@ class MainShellScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final t = context.tokens;
     final activeIndex = navigationShell.currentIndex;
 
-    final activePalette = switch (activeIndex) {
-      1 => AppTheme.vaultPalette(brightness),
-      2 => AppTheme.moneyPalette(brightness),
-      3 => AppTheme.tasksPalette(brightness),
-      _ => AppTheme.homePalette(brightness),
-    };
-
-    final destinations = [
+    const destinations = [
       (
         label: 'Home',
         icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        palette: AppTheme.homePalette(brightness),
+        selectedIcon: Icons.home_rounded,
       ),
       (
         label: 'Vault',
         icon: Icons.folder_outlined,
-        selectedIcon: Icons.folder,
-        palette: AppTheme.vaultPalette(brightness),
+        selectedIcon: Icons.folder_rounded,
       ),
       (
         label: 'Money',
-        icon: Icons.currency_rupee,
-        selectedIcon: Icons.currency_rupee,
-        palette: AppTheme.moneyPalette(brightness),
+        icon: Icons.currency_rupee_rounded,
+        selectedIcon: Icons.currency_rupee_rounded,
       ),
       (
         label: 'Tasks',
-        icon: Icons.check_circle_outline,
-        selectedIcon: Icons.check_circle,
-        palette: AppTheme.tasksPalette(brightness),
+        icon: Icons.check_circle_outline_rounded,
+        selectedIcon: Icons.check_circle_rounded,
       ),
     ];
-
-    final navBg = Theme.of(context).colorScheme.surfaceContainerLowest;
-    final inactiveColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: Material(
-        color: navBg,
+        color: t.surface,
         child: SafeArea(
           top: false,
           child: Container(
             constraints: const BoxConstraints(minHeight: 68),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: activePalette.outlineVariant),
+                top: BorderSide(color: t.border),
               ),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: 6,
+            ),
             child: Row(
               children: [
                 for (var i = 0; i < destinations.length; i++)
                   Expanded(
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.button),
                       onTap: () => _onDestinationSelected(i),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
@@ -92,14 +80,16 @@ class MainShellScaffold extends StatelessWidget {
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 140),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                                horizontal: AppSpacing.lg,
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
                                 color: i == activeIndex
-                                    ? destinations[i].palette.container
+                                    ? t.selected
                                     : Colors.transparent,
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.card,
+                                ),
                               ),
                               child: Icon(
                                 i == activeIndex
@@ -107,8 +97,8 @@ class MainShellScaffold extends StatelessWidget {
                                     : destinations[i].icon,
                                 size: 20,
                                 color: i == activeIndex
-                                    ? destinations[i].palette.primary
-                                    : inactiveColor,
+                                    ? t.primary
+                                    : t.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 3),
@@ -124,8 +114,8 @@ class MainShellScaffold extends StatelessWidget {
                                         ? FontWeight.w700
                                         : FontWeight.w500,
                                     color: i == activeIndex
-                                        ? destinations[i].palette.primary
-                                        : inactiveColor,
+                                        ? t.primary
+                                        : t.textSecondary,
                                   ),
                             ),
                           ],

@@ -5,12 +5,12 @@ import 'package:intl/intl.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/finance_dao.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
-import 'finance_charts.dart';
 
 /// Opens the minimalistic Add / Edit Expense/Income form bottom sheet.
 Future<void> showTransactionEditorSheet(
@@ -24,10 +24,6 @@ Future<void> showTransactionEditorSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
     builder: (_) => _TransactionEditorSheet(
       existing: existing,
       initialType: existing?.type ?? initialType,
@@ -51,11 +47,8 @@ Future<void> showTransactionDetailsSheet(
   return showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
     builder: (ctx) {
+      final t = ctx.tokens;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -68,17 +61,17 @@ Future<void> showTransactionDetailsSheet(
                   Expanded(
                     child: Text(
                       tx.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: MoneyDesignColors.textPrimary,
+                        color: t.textPrimary,
                       ),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Close',
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close, size: 20),
+                    icon: const Icon(Icons.close_rounded, size: 20),
                   ),
                 ],
               ),
@@ -86,16 +79,14 @@ Future<void> showTransactionDetailsSheet(
               Text(
                 '${isIncome ? '+' : '-'} ${AppFormatters.currency(tx.amount, symbol: currencySymbol)}',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: FontWeight.w700,
-                  color: isIncome
-                      ? MoneyDesignColors.incomeGreen
-                      : MoneyDesignColors.expenseRed,
+                  color: isIncome ? t.income : t.expense,
                 ),
               ),
-              const SizedBox(height: 16),
-              const Divider(height: 1, color: MoneyDesignColors.borderGrey),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.lg),
+              Divider(height: 1, color: t.border),
+              const SizedBox(height: AppSpacing.md),
               _DetailRow(
                 label: 'Type',
                 value: isIncome ? 'Income' : 'Expense',
@@ -107,20 +98,17 @@ Future<void> showTransactionDetailsSheet(
               ),
               if (tx.notes != null && tx.notes!.trim().isNotEmpty)
                 _DetailRow(label: 'Notes', value: tx.notes!.trim()),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: MoneyDesignColors.expenseRed,
-                        side: BorderSide(
-                          color: MoneyDesignColors.expenseRed
-                              .withValues(alpha: 0.4),
-                        ),
+                        foregroundColor: t.expense,
+                        side: BorderSide(color: t.expense.withValues(alpha: 0.45)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppRadius.button),
                         ),
                       ),
                       onPressed: () async {
@@ -131,15 +119,15 @@ Future<void> showTransactionDetailsSheet(
                       label: const Text('Delete'),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: MoneyDesignColors.tealPrimary,
-                        foregroundColor: Colors.white,
+                        backgroundColor: t.primary,
+                        foregroundColor: t.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppRadius.button),
                         ),
                       ),
                       onPressed: () {
@@ -168,6 +156,7 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -177,19 +166,19 @@ class _DetailRow extends StatelessWidget {
             width: 84,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: MoneyDesignColors.mutedText,
+                color: t.textSecondary,
               ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                fontSize: 13.5,
+              style: TextStyle(
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: MoneyDesignColors.textPrimary,
+                color: t.textPrimary,
               ),
             ),
           ),
@@ -257,6 +246,7 @@ class _TransactionEditorSheetState
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final prefs = ref.watch(appPreferencesProvider);
     final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
     final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
@@ -331,19 +321,19 @@ class _TransactionEditorSheetState
                   Expanded(
                     child: Text(
                       headerTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: MoneyDesignColors.textPrimary,
+                        color: t.textPrimary,
                       ),
                     ),
                   ),
                   if (widget.existing != null)
                     IconButton(
                       tooltip: 'Delete Transaction',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline,
-                        color: MoneyDesignColors.expenseRed,
+                        color: t.expense,
                       ),
                       onPressed: () async {
                         final ok = await showConfirmDialog(
@@ -363,19 +353,19 @@ class _TransactionEditorSheetState
                   IconButton(
                     tooltip: 'Close',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 20),
+                    icon: const Icon(Icons.close_rounded, size: 20),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               // Expense / Income minimal segmented switch
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: MoneyDesignColors.offWhite,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: MoneyDesignColors.borderGrey),
+                  color: t.background,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: t.border),
                 ),
                 child: Row(
                   children: [
@@ -402,12 +392,13 @@ class _TransactionEditorSheetState
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.md),
 
               TextFormField(
                 controller: _titleController,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: _minimalDecoration(
+                  context,
                   labelText: 'Title',
                   hintText: 'e.g. Groceries or Salary',
                 ),
@@ -415,31 +406,27 @@ class _TransactionEditorSheetState
                     ? 'Enter a title'
                     : null,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               TextFormField(
                 controller: _amountController,
                 onChanged: (_) => setState(() {}),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(
-                  color: MoneyDesignColors.textPrimary,
+                style: TextStyle(
+                  color: t.textPrimary,
                   fontWeight: FontWeight.w600,
                   fontSize: 16,
                 ),
                 decoration: _minimalDecoration(
+                  context,
                   labelText: 'Amount',
                   prefixText: '${prefs.currencySymbol} ',
                   suffixIcon: _amountController.text.isEmpty
                       ? null
                       : TextButton(
                           onPressed: () => setState(_amountController.clear),
-                          child: const Text(
-                            'Clear',
-                            style: TextStyle(
-                              color: MoneyDesignColors.tealPrimary,
-                            ),
-                          ),
+                          child: const Text('Clear'),
                         ),
                 ),
                 validator: (val) {
@@ -450,21 +437,22 @@ class _TransactionEditorSheetState
                   return null;
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               Row(
                 children: [
                   Expanded(
                     child: InkWell(
                       key: const Key('tx_category_picker'),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
                       onTap: () => _openCategoryPicker(
                         categories,
                         budgetByCatId,
                         prefs.currencySymbol,
                       ),
                       child: InputDecorator(
-                        decoration: _minimalDecoration(labelText: 'Category'),
+                        decoration:
+                            _minimalDecoration(context, labelText: 'Category'),
                         child: Row(
                           children: [
                             Expanded(
@@ -476,45 +464,43 @@ class _TransactionEditorSheetState
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: MoneyDesignColors.textPrimary,
+                                  color: t.textPrimary,
                                 ),
                               ),
                             ),
-                            const Icon(
-                              Icons.keyboard_arrow_down,
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
                               size: 18,
-                              color: MoneyDesignColors.mutedText,
+                              color: t.textSecondary,
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   SizedBox(
                     height: 48,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: MoneyDesignColors.tealPrimary,
-                        side: const BorderSide(
-                          color: MoneyDesignColors.borderGrey,
-                        ),
+                        foregroundColor: t.primary,
+                        side: BorderSide(color: t.border),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppRadius.button),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       onPressed: _createQuickCategory,
-                      child: const Icon(Icons.add, size: 20),
+                      child: const Icon(Icons.add_rounded, size: 20),
                     ),
                   ),
                 ],
               ),
               if (selectedBudgetStatus != null &&
                   selectedBudgetStatus.allocated > 0) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 Builder(
                   builder: (_) {
                     final delta = widget.existing == null ? enteredAmount : 0.0;
@@ -527,15 +513,13 @@ class _TransactionEditorSheetState
                       ),
                       decoration: BoxDecoration(
                         color: over
-                            ? MoneyDesignColors.expenseRed
-                                .withValues(alpha: 0.08)
-                            : MoneyDesignColors.offWhite,
-                        borderRadius: BorderRadius.circular(8),
+                            ? t.expense.withValues(alpha: 0.1)
+                            : t.surfaceSecondary,
+                        borderRadius: BorderRadius.circular(AppRadius.small),
                         border: Border.all(
                           color: over
-                              ? MoneyDesignColors.expenseRed
-                                  .withValues(alpha: 0.3)
-                              : MoneyDesignColors.borderGrey,
+                              ? t.expense.withValues(alpha: 0.35)
+                              : t.border,
                         ),
                       ),
                       child: Text(
@@ -545,61 +529,60 @@ class _TransactionEditorSheetState
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: over
-                              ? MoneyDesignColors.expenseRed
-                              : MoneyDesignColors.tealPrimary,
+                          color: over ? t.expense : t.income,
                         ),
                       ),
                     );
                   },
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               InkWell(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.input),
                 onTap: _pickDate,
                 child: InputDecorator(
-                  decoration: _minimalDecoration(labelText: 'Date'),
+                  decoration: _minimalDecoration(context, labelText: 'Date'),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           DateFormat('EEE, d MMM yyyy').format(_date),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: MoneyDesignColors.textPrimary,
+                            color: t.textPrimary,
                           ),
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.calendar_today_outlined,
-                        size: 18,
-                        color: MoneyDesignColors.mutedText,
+                        size: 16,
+                        color: t.textSecondary,
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               TextFormField(
                 controller: _notesController,
                 maxLines: 2,
                 decoration: _minimalDecoration(
+                  context,
                   labelText: 'Description (optional)',
                   hintText: 'Add a note or payment reference',
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
 
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: MoneyDesignColors.tealPrimary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: t.primary,
+                  foregroundColor: t.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppRadius.button),
                   ),
                 ),
                 onPressed: _saving ? null : _save,
@@ -620,12 +603,14 @@ class _TransactionEditorSheetState
     );
   }
 
-  InputDecoration _minimalDecoration({
+  InputDecoration _minimalDecoration(
+    BuildContext context, {
     required String labelText,
     String? hintText,
     String? prefixText,
     Widget? suffixIcon,
   }) {
+    final t = context.tokens;
     return InputDecoration(
       labelText: labelText,
       hintText: hintText,
@@ -633,20 +618,17 @@ class _TransactionEditorSheetState
       suffixIcon: suffixIcon,
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: t.surface,
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: MoneyDesignColors.borderGrey),
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        borderSide: BorderSide(color: t.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(
-          color: MoneyDesignColors.tealPrimary,
-          width: 1.4,
-        ),
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        borderSide: BorderSide(color: t.accent, width: 1.5),
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.input),
       ),
     );
   }
@@ -710,10 +692,6 @@ class _TransactionEditorSheetState
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => _CategorySearchPickerSheet(
         categories: categories,
         recentCategoryIds: recentIds,
@@ -744,14 +722,11 @@ class _TransactionEditorSheetState
       ),
     );
     if (name == null || name.isEmpty) return;
-    // Creates the category cleanly with 0.0 budget (no arbitrary budget forced).
     final newId = await ref.read(financeRepositoryProvider).createCategory(
           name: name,
           type: _type,
           budgetAmount: 0.0,
-          colorValue: _type == TransactionType.income
-              ? MoneyDesignColors.incomeGreen.toARGB32()
-              : MoneyDesignColors.tealPrimary.toARGB32(),
+          colorValue: AppCategoryColors.forName(name).toARGB32(),
         );
     if (mounted) {
       setState(() => _categoryId = newId);
@@ -805,21 +780,23 @@ class _TypeSwitchTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? MoneyDesignColors.tealPrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color: selected ? t.selected : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.small),
+          border: selected ? Border.all(color: t.accent) : null,
         ),
         alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
             fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : MoneyDesignColors.mutedText,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? t.textPrimary : t.textSecondary,
           ),
         ),
       ),
@@ -861,6 +838,7 @@ class _CategorySearchPickerSheetState
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final q = _searchController.text.trim().toLowerCase();
     final filtered = widget.categories
         .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
@@ -872,10 +850,10 @@ class _CategorySearchPickerSheetState
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        AppSpacing.lg,
         14,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
+        AppSpacing.lg,
+        MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -888,50 +866,47 @@ class _CategorySearchPickerSheetState
                   widget.type == TransactionType.expense
                       ? 'Select Expense Category'
                       : 'Select Income Category',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: MoneyDesignColors.textPrimary,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
               TextButton.icon(
                 style: TextButton.styleFrom(
-                  foregroundColor: MoneyDesignColors.tealPrimary,
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: () => Navigator.pop(context, -2),
-                icon: const Icon(Icons.add, size: 17),
+                icon: const Icon(Icons.add_rounded, size: 17),
                 label: const Text('New'),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           TextField(
             controller: _searchController,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: 'Search categories...',
-              prefixIcon: const Icon(Icons.search, size: 18),
+              prefixIcon: const Icon(Icons.search_rounded, size: 18),
               isDense: true,
               filled: true,
-              fillColor: MoneyDesignColors.offWhite,
+              fillColor: t.background,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: MoneyDesignColors.borderGrey,
-                ),
+                borderRadius: BorderRadius.circular(AppRadius.input),
+                borderSide: BorderSide(color: t.border),
               ),
             ),
           ),
           if (q.isEmpty && recentCats.isNotEmpty) ...[
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Recently Used',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: MoneyDesignColors.mutedText,
+                color: t.textSecondary,
               ),
             ),
             const SizedBox(height: 6),
@@ -942,13 +917,12 @@ class _CategorySearchPickerSheetState
                 for (final cat in recentCats)
                   ActionChip(
                     label: Text(cat.name),
-                    backgroundColor: MoneyDesignColors.offWhite,
                     onPressed: () => Navigator.pop(context, cat.id),
                   ),
               ],
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 300),
             child: ListView(
@@ -958,11 +932,7 @@ class _CategorySearchPickerSheetState
                   dense: true,
                   title: const Text('Uncategorized'),
                   trailing: widget.selectedCategoryId == null
-                      ? const Icon(
-                          Icons.check,
-                          size: 18,
-                          color: MoneyDesignColors.tealPrimary,
-                        )
+                      ? Icon(Icons.check_rounded, size: 18, color: t.accent)
                       : null,
                   onTap: () => Navigator.pop(context, -1),
                 ),
@@ -970,23 +940,26 @@ class _CategorySearchPickerSheetState
                 for (final cat in filtered)
                   ListTile(
                     dense: true,
+                    leading: CircleAvatar(
+                      radius: 6,
+                      backgroundColor: AppCategoryColors.forName(
+                        cat.name,
+                        storedColorValue: cat.colorValue,
+                      ),
+                    ),
                     title: Text(cat.name),
                     subtitle: widget.type == TransactionType.expense &&
                             (widget.budgetByCatId[cat.id]?.allocated ?? 0) > 0
                         ? Text(
                             '${AppFormatters.currency(widget.budgetByCatId[cat.id]!.remaining, symbol: widget.currencySymbol)} left',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: MoneyDesignColors.tealPrimary,
+                              color: t.accent,
                             ),
                           )
                         : null,
                     trailing: widget.selectedCategoryId == cat.id
-                        ? const Icon(
-                            Icons.check,
-                            size: 18,
-                            color: MoneyDesignColors.tealPrimary,
-                          )
+                        ? Icon(Icons.check_rounded, size: 18, color: t.accent)
                         : null,
                     onTap: () => Navigator.pop(context, cat.id),
                   ),
@@ -1024,18 +997,12 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return AlertDialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
       title: Text(
         widget.type == TransactionType.expense
             ? 'New Expense Category'
             : 'New Income Category',
-        style: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-          color: MoneyDesignColors.textPrimary,
-        ),
       ),
       content: TextField(
         controller: _controller,
@@ -1046,7 +1013,7 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
           errorText: _error,
           isDense: true,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.input),
           ),
         ),
       ),
@@ -1057,8 +1024,8 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: MoneyDesignColors.tealPrimary,
-            foregroundColor: Colors.white,
+            backgroundColor: t.primary,
+            foregroundColor: t.onPrimary,
           ),
           onPressed: () {
             final name =

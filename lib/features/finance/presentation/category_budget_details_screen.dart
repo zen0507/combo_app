@@ -4,19 +4,16 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables/finance_tables.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../settings/viewmodel/settings_viewmodel.dart';
 import '../data/finance_repository.dart';
 import '../viewmodel/finance_viewmodel.dart';
 import 'budgets_screen.dart';
-import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
-/// Dedicated Category Budget Details screen:
-/// - Displays the selected category's allocation for THAT specific period only
-/// - Filters transactions strictly to [categoryId] and [start]..[end]
-/// - Supports period-specific budget editing/removal without affecting other periods
+/// Dedicated Category Budget Details screen styled with Charcoal + Champagne tokens.
 class CategoryBudgetDetailsScreen extends ConsumerWidget {
   const CategoryBudgetDetailsScreen({
     super.key,
@@ -35,6 +32,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
     final prefs = ref.watch(appPreferencesProvider);
     final currencySymbol = prefs.currencySymbol;
     final categories = ref.watch(financeCategoriesProvider).value ?? [];
@@ -46,7 +44,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
 
     if (category == null) {
       return Scaffold(
-        backgroundColor: MoneyDesignColors.offWhite,
+        backgroundColor: t.background,
         appBar: AppBar(title: const Text('Category Budget')),
         body: const Center(child: Text('Category not found.')),
       );
@@ -89,23 +87,20 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
         '${DateFormat('dd-MMM-yyyy').format(start)} -> ${DateFormat('dd-MMM-yyyy').format(end)}';
 
     return Scaffold(
-      backgroundColor: MoneyDesignColors.offWhite,
+      backgroundColor: t.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
         title: Text(
           category.name,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: MoneyDesignColors.textPrimary,
+            color: t.textPrimary,
           ),
         ),
         actions: [
           TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: MoneyDesignColors.tealPrimary,
-            ),
             onPressed: () => showAddOrEditBudgetDialog(
               context,
               ref,
@@ -119,26 +114,29 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
             IconButton(
               tooltip: 'Remove Budget',
               onPressed: () => _clearBudget(context, ref, category),
-              icon: const Icon(
+              icon: Icon(
                 Icons.delete_outline,
-                color: MoneyDesignColors.expenseRed,
+                color: t.expense,
                 size: 20,
               ),
             ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              color: t.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(
-                color: isOver
-                    ? MoneyDesignColors.expenseRed.withValues(alpha: 0.4)
-                    : MoneyDesignColors.borderGrey,
+                color: isOver ? t.expense.withValues(alpha: 0.45) : t.border,
               ),
             ),
             child: Column(
@@ -146,10 +144,10 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
               children: [
                 Text(
                   periodRangeLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: MoneyDesignColors.mutedText,
+                    color: t.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -160,38 +158,36 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                           symbol: currencySymbol,
                         )
                       : 'No Budget Allocated',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    color: MoneyDesignColors.tealPrimary,
+                    color: t.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 7,
-                    backgroundColor: MoneyDesignColors.offWhite,
+                    backgroundColor: t.surfaceSecondary,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      isOver
-                          ? MoneyDesignColors.expenseRed
-                          : MoneyDesignColors.tealPrimary,
+                      isOver ? t.expense : t.accent,
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Total Spent',
                             style: TextStyle(
                               fontSize: 12,
-                              color: MoneyDesignColors.mutedText,
+                              color: t.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -200,10 +196,10 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                               spent,
                               symbol: currencySymbol,
                             ),
-                            style: const TextStyle(
-                              fontSize: 15,
+                            style: TextStyle(
+                              fontSize: 15.5,
                               fontWeight: FontWeight.w700,
-                              color: MoneyDesignColors.expenseRed,
+                              color: t.expense,
                             ),
                           ),
                         ],
@@ -218,9 +214,9 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                               isOver ? 'Over Budget' : 'Remaining',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: MoneyDesignColors.mutedText,
+                                color: t.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -232,11 +228,9 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
-                                color: isOver
-                                    ? MoneyDesignColors.expenseRed
-                                    : MoneyDesignColors.incomeGreen,
+                                color: isOver ? t.expense : t.income,
                               ),
                             ),
                           ],
@@ -247,23 +241,22 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           Row(
             children: [
               Expanded(
                 child: Text(
                   '${category.name} Transactions',
-                  style: const TextStyle(
-                    fontSize: 16,
+                  style: TextStyle(
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: MoneyDesignColors.textPrimary,
+                    color: t.textPrimary,
                   ),
                 ),
               ),
               TextButton.icon(
                 style: TextButton.styleFrom(
-                  foregroundColor: MoneyDesignColors.tealPrimary,
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: () => showTransactionEditorSheet(
@@ -272,33 +265,33 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                   initialCategoryId: categoryId,
                   initialDate: _defaultDateForPeriod(),
                 ),
-                icon: const Icon(Icons.add, size: 17),
+                icon: const Icon(Icons.add_rounded, size: 17),
                 label: const Text('Add Expense'),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
 
           if (categoryRows.isEmpty)
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: MoneyDesignColors.borderGrey),
+                color: t.surface,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: t.border),
               ),
-              child: const Text(
+              child: Text(
                 'No transactions recorded for this category in this period.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: MoneyDesignColors.mutedText),
+                style: TextStyle(color: t.textSecondary),
               ),
             )
           else
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: MoneyDesignColors.borderGrey),
+                color: t.surface,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: t.border),
               ),
               child: Column(
                 children: [
@@ -329,10 +322,10 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                                     categoryRows[i].transaction.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w600,
-                                      color: MoneyDesignColors.textPrimary,
+                                      color: t.textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -342,9 +335,9 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                                           .transaction
                                           .transactionDate,
                                     ),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: MoneyDesignColors.mutedText,
+                                      color: t.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -352,10 +345,10 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                             ),
                             Text(
                               '- ${AppFormatters.currency(categoryRows[i].transaction.amount, symbol: currencySymbol)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
-                                color: MoneyDesignColors.expenseRed,
+                                color: t.expense,
                               ),
                             ),
                           ],
@@ -363,10 +356,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                       ),
                     ),
                     if (i < categoryRows.length - 1)
-                      const Divider(
-                        height: 1,
-                        color: MoneyDesignColors.borderGrey,
-                      ),
+                      Divider(height: 1, color: t.border),
                   ],
                 ],
               ),

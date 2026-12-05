@@ -127,6 +127,7 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final t = context.tokens;
     final moneyPalette = AppTheme.moneyPalette(brightness);
     final homePalette = AppTheme.homePalette(brightness);
     final colorScheme = Theme.of(context).colorScheme;
@@ -290,9 +291,9 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                             symbol: widget.currencySymbol,
                           ),
                           icon: Icons.south_west,
-                          iconBg: AppTheme.successContainer,
-                          iconFg: AppTheme.onSuccessContainer,
-                          valueColor: AppTheme.success,
+                          iconBg: t.income.withValues(alpha: t.isDark ? 0.22 : 0.14),
+                          iconFg: t.income,
+                          valueColor: t.income,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -304,9 +305,9 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                             symbol: widget.currencySymbol,
                           ),
                           icon: Icons.north_east,
-                          iconBg: colorScheme.errorContainer,
-                          iconFg: colorScheme.onErrorContainer,
-                          valueColor: colorScheme.onSurface,
+                          iconBg: t.expense.withValues(alpha: t.isDark ? 0.22 : 0.14),
+                          iconFg: t.expense,
+                          valueColor: t.expense,
                         ),
                       ),
                     ],
@@ -449,8 +450,8 @@ class _HomeFinanceCardState extends ConsumerState<_HomeFinanceCard> {
                               fontWeight: FontWeight.w600,
                               color: recentTx[i].transaction.type ==
                                       TransactionType.income
-                                  ? AppTheme.success
-                                  : colorScheme.error,
+                                  ? t.income
+                                  : t.expense,
                             ),
                           ),
                         ],
@@ -561,6 +562,7 @@ class _HomeTasksCardState extends ConsumerState<_HomeTasksCard> {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final t = context.tokens;
     final tasksPalette = AppTheme.tasksPalette(brightness);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -721,8 +723,8 @@ class _HomeTasksCardState extends ConsumerState<_HomeTasksCard> {
                                         .task
                                         .dueDate!
                                         .isBefore(DateTime.now())
-                                ? AppTheme.warning
-                                : colorScheme.onSurfaceVariant,
+                                ? t.warning
+                                : t.textSecondary,
                           ),
                         ),
                       ],
@@ -1056,30 +1058,39 @@ class _QuickVaultEntryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: palette.container,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.bookmark, size: 13, color: palette.primary),
-                      const SizedBox(width: 4),
-                      Text(
-                        tagLabel,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: palette.onContainer,
-                          fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: palette.container,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.bookmark, size: 13, color: palette.primary),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            tagLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: palette.onContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
+                const SizedBox(width: 6),
                 Text(
                   AppFormatters.relativeDay(item.updatedAt),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: textTheme.labelSmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                     fontFamily: 'monospace',

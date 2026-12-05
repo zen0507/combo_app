@@ -203,7 +203,7 @@ void main() {
     await tester.tap(find.text('Financial Reports'));
     await tester.pumpAndSettle();
     expect(find.text('Financial Reports'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.tap(find.byTooltip('Back to Money'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('finance_menu_button')));
@@ -252,12 +252,23 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // 5. Settings (via Home top bar)
+    // 5. Settings (via Home top bar) & verify Dark Mode across all 4 tabs
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Security, Settings & Backup'));
     await tester.pumpAndSettle();
     expect(find.text('Settings & Backup'), findsOneWidget);
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Vault'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Money'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

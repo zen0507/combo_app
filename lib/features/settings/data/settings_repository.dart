@@ -10,6 +10,9 @@ class SettingsRepository {
   Stream<Map<String, String>> watchAllSettings() =>
       _settingsDao.watchAllSettings();
 
+  Future<Map<String, String>> getAllSettings() =>
+      _settingsDao.getAllSettings();
+
   Future<String?> getSetting(String key) => _settingsDao.getSetting(key);
 
   Future<void> setThemeMode(String mode) =>

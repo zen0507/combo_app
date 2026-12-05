@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/security_service.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Reusable PIN & Biometric unlock gate widget.
 class PinLockView extends ConsumerStatefulWidget {
@@ -89,7 +90,7 @@ class _PinLockViewState extends ConsumerState<PinLockView> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
@@ -103,13 +104,14 @@ class _PinLockViewState extends ConsumerState<PinLockView> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
+                  color: t.selected,
                   shape: BoxShape.circle,
+                  border: Border.all(color: t.accent.withValues(alpha: 0.4)),
                 ),
                 child: Icon(
                   Icons.lock_outline_rounded,
                   size: 36,
-                  color: colorScheme.onPrimaryContainer,
+                  color: t.primary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -124,7 +126,7 @@ class _PinLockViewState extends ConsumerState<PinLockView> {
                 widget.subtitle,
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: t.textSecondary,
                 ),
               ),
               const SizedBox(height: 20),
@@ -140,10 +142,8 @@ class _PinLockViewState extends ConsumerState<PinLockView> {
                       height: 14,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: i < _pin.length
-                            ? colorScheme.primary
-                            : colorScheme.surfaceContainerHighest,
-                        border: Border.all(color: colorScheme.outlineVariant),
+                        color: i < _pin.length ? t.primary : t.surfaceSecondary,
+                        border: Border.all(color: t.border),
                       ),
                     ),
                 ],
@@ -154,7 +154,7 @@ class _PinLockViewState extends ConsumerState<PinLockView> {
                 child: _error != null
                     ? Text(
                         _error!,
-                        style: TextStyle(color: colorScheme.error, fontSize: 13),
+                        style: TextStyle(color: t.expense, fontSize: 13),
                       )
                     : null,
               ),
