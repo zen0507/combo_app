@@ -50,11 +50,9 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
         DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0, 23, 59, 59);
     final daysInMonth = monthEnd.day;
 
-    // Aggregate daily & monthly totals from actual persisted transactions
+    // Aggregate daily totals from actual persisted transactions
     final byDay = <DateTime, List<TransactionWithCategory>>{};
     final dailyTotals = <DateTime, ({double income, double expense})>{};
-    var monthIncome = 0.0;
-    var monthExpense = 0.0;
 
     for (final row in allRows) {
       final tx = row.transaction;
@@ -65,21 +63,17 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
       byDay.putIfAbsent(dayKey, () => []).add(row);
       final prev = dailyTotals[dayKey] ?? (income: 0.0, expense: 0.0);
       if (tx.type == TransactionType.income) {
-        monthIncome += tx.amount;
         dailyTotals[dayKey] = (
           income: prev.income + tx.amount,
           expense: prev.expense,
         );
       } else {
-        monthExpense += tx.amount;
         dailyTotals[dayKey] = (
           income: prev.income,
           expense: prev.expense + tx.amount,
         );
       }
     }
-
-    final monthBalance = monthIncome - monthExpense;
 
     // Sunday = 0 .. Saturday = 6 leading empty cells
     final leadingEmpty = monthStart.weekday % 7;
@@ -456,54 +450,6 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
             ),
           ),
         ),
-
-        // Bottom Monthly Totals Summary Bar (matching Calendar reference screenshot)
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(
-              top: BorderSide(color: MoneyDesignColors.borderGrey),
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _BottomTotalColumn(
-                  label: 'Total Income',
-                  value: AppFormatters.currency(monthIncome, symbol: symbol),
-                  color: MoneyDesignColors.incomeGreen,
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 28,
-                color: MoneyDesignColors.borderGrey,
-              ),
-              Expanded(
-                child: _BottomTotalColumn(
-                  label: 'Total Expense',
-                  value: AppFormatters.currency(monthExpense, symbol: symbol),
-                  color: MoneyDesignColors.expenseRed,
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 28,
-                color: MoneyDesignColors.borderGrey,
-              ),
-              Expanded(
-                child: _BottomTotalColumn(
-                  label: 'Balance',
-                  value: AppFormatters.currency(monthBalance, symbol: symbol),
-                  color: monthBalance >= 0
-                      ? MoneyDesignColors.incomeGreen
-                      : MoneyDesignColors.expenseRed,
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -578,50 +524,6 @@ class _DayStat extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _BottomTotalColumn extends StatelessWidget {
-  const _BottomTotalColumn({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 13.5,
               fontWeight: FontWeight.w700,
               color: color,
             ),

@@ -8,6 +8,7 @@ mixin _$FinanceDaoMixin on DatabaseAccessor<AppDatabase> {
       attachedDatabase.financeCategories;
   $FinanceTransactionsTable get financeTransactions =>
       attachedDatabase.financeTransactions;
+  $CategoryBudgetsTable get categoryBudgets => attachedDatabase.categoryBudgets;
   FinanceDaoManager get managers => FinanceDaoManager(this);
 }
 
@@ -23,5 +24,10 @@ class FinanceDaoManager {
       $$FinanceTransactionsTableTableManager(
         _db.attachedDatabase,
         _db.financeTransactions,
+      );
+  $$CategoryBudgetsTableTableManager get categoryBudgets =>
+      $$CategoryBudgetsTableTableManager(
+        _db.attachedDatabase,
+        _db.categoryBudgets,
       );
 }

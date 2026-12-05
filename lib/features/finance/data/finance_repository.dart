@@ -64,24 +64,21 @@ class FinanceRepository {
     int colorValue = 0xFF1B5E58,
     String iconName = 'category',
   }) async {
-    final trimmed = name.trim();
+    final normalized = _normalizeCategoryName(name);
     final existing = await _financeDao.getAllCategories();
     final dup = existing.where(
       (c) =>
           c.type == type &&
-          c.name.trim().toLowerCase() == trimmed.toLowerCase(),
+          _normalizeCategoryName(c.name).toLowerCase() ==
+              normalized.toLowerCase(),
     );
     if (dup.isNotEmpty) {
-      final match = dup.first;
-      if (budgetAmount > 0 && match.budgetAmount <= 0) {
-        await updateCategoryBudget(match.id, budgetAmount);
-      }
-      return match.id;
+      return dup.first.id;
     }
 
     return _financeDao.insertCategory(
       FinanceCategoriesCompanion.insert(
-        name: trimmed,
+        name: normalized,
         type: type,
         budgetAmount: Value(budgetAmount < 0 ? 0.0 : budgetAmount),
         colorValue: Value(colorValue),
@@ -91,39 +88,46 @@ class FinanceRepository {
     );
   }
 
+  static String _normalizeCategoryName(String raw) =>
+      raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+
   /// Checks whether a category with [name] already exists for [type].
   Future<bool> categoryExists({
     required String name,
     required TransactionType type,
   }) async {
-    final trimmed = name.trim().toLowerCase();
+    final normalized = _normalizeCategoryName(name).toLowerCase();
     final existing = await _financeDao.getAllCategories();
     return existing.any(
-      (c) => c.type == type && c.name.trim().toLowerCase() == trimmed,
+      (c) =>
+          c.type == type &&
+          _normalizeCategoryName(c.name).toLowerCase() == normalized,
     );
   }
 
-  Future<int> updateCategoryBudget(int id, double budgetAmount) {
-    return _financeDao.updateCategory(
-      id,
-      FinanceCategoriesCompanion(
-        budgetAmount: Value(budgetAmount < 0 ? 0.0 : budgetAmount),
-      ),
-    );
-  }
+  Stream<List<CategoryBudget>> watchCategoryBudgets({
+    BudgetPeriodType? periodType,
+    String? periodKey,
+  }) =>
+      _financeDao.watchCategoryBudgets(
+        periodType: periodType,
+        periodKey: periodKey,
+      );
 
-  Future<void> splitBudgetEqually(double totalBudget) async {
-    final cats = (await _financeDao.getAllCategories())
-        .where((c) => c.type == TransactionType.expense)
-        .toList();
-    if (cats.isEmpty || totalBudget < 0) return;
-    final perCat = (totalBudget / cats.length).roundToDouble();
-    for (var i = 0; i < cats.length; i++) {
-      final share = i == cats.length - 1
-          ? (totalBudget - perCat * (cats.length - 1)).clamp(0.0, double.infinity)
-          : perCat;
-      await updateCategoryBudget(cats[i].id, share);
-    }
+  /// Creates, updates, or clears (when [amount] <= 0) the budget for
+  /// ([categoryId], [period], [anchorDate]) without affecting other periods.
+  Future<void> setCategoryPeriodBudget({
+    required int categoryId,
+    required BudgetPeriod period,
+    required DateTime anchorDate,
+    required double amount,
+  }) {
+    return _financeDao.upsertCategoryBudget(
+      categoryId: categoryId,
+      periodType: toBudgetPeriodType(period),
+      periodKey: periodKeyFor(period, anchorDate),
+      amount: amount,
+    );
   }
 
   Future<int> deleteCategory(int id) => _financeDao.deleteCategory(id);
@@ -356,6 +360,33 @@ class FinanceRepository {
     }
   }
 
+  /// Converts [BudgetPeriod] UI enum to persisted [BudgetPeriodType].
+  static BudgetPeriodType toBudgetPeriodType(BudgetPeriod period) {
+    return switch (period) {
+      BudgetPeriod.monthly => BudgetPeriodType.monthly,
+      BudgetPeriod.weekly => BudgetPeriodType.weekly,
+      BudgetPeriod.yearly => BudgetPeriodType.yearly,
+    };
+  }
+
+  /// Canonical storage key identifying the exact month, week, or year for [anchor].
+  static String periodKeyFor(BudgetPeriod period, DateTime anchor) {
+    switch (period) {
+      case BudgetPeriod.monthly:
+        final y = anchor.year.toString().padLeft(4, '0');
+        final m = anchor.month.toString().padLeft(2, '0');
+        return '$y-$m';
+      case BudgetPeriod.weekly:
+        final start = rangeForBudgetPeriod(BudgetPeriod.weekly, anchor).start;
+        final y = start.year.toString().padLeft(4, '0');
+        final m = start.month.toString().padLeft(2, '0');
+        final d = start.day.toString().padLeft(2, '0');
+        return '$y-$m-$d';
+      case BudgetPeriod.yearly:
+        return anchor.year.toString().padLeft(4, '0');
+    }
+  }
+
   /// Steps [anchor] backward or forward by one [BudgetPeriod].
   static DateTime stepBudgetAnchor(
     BudgetPeriod period,
@@ -372,38 +403,13 @@ class FinanceRepository {
     }
   }
 
-  /// Converts stored monthly allocation into the selected [BudgetPeriod] allocation.
-  static double scaleMonthlyBudget(
-    double monthlyAllocation,
-    BudgetPeriod period,
-  ) {
-    if (monthlyAllocation <= 0) return 0.0;
-    return switch (period) {
-      BudgetPeriod.monthly => monthlyAllocation,
-      BudgetPeriod.weekly => (monthlyAllocation * 12 / 52).roundToDouble(),
-      BudgetPeriod.yearly => monthlyAllocation * 12,
-    };
-  }
-
-  /// Converts an allocation edited in [period] back to the stored monthly value.
-  static double toMonthlyBudget(
-    double periodAllocation,
-    BudgetPeriod period,
-  ) {
-    if (periodAllocation <= 0) return 0.0;
-    return switch (period) {
-      BudgetPeriod.monthly => periodAllocation,
-      BudgetPeriod.weekly => (periodAllocation * 52 / 12).roundToDouble(),
-      BudgetPeriod.yearly => periodAllocation / 12,
-    };
-  }
-
-  /// Number of remaining days in [start]..[end] relative to [now] (at least 1).
+  /// Number of remaining days in [start]..[end] relative to [now],
+  /// or `0` if the period has already ended in the past.
   static int remainingDaysInRange(DateTime start, DateTime end, {DateTime? now}) {
     final ref = now ?? DateTime.now();
     final today = DateTime(ref.year, ref.month, ref.day);
     final endDay = DateTime(end.year, end.month, end.day);
-    if (today.isAfter(endDay)) return 1;
+    if (today.isAfter(endDay)) return 0;
     final startDay = DateTime(start.year, start.month, start.day);
     final effectiveStart = today.isBefore(startDay) ? startDay : today;
     return endDay.difference(effectiveStart).inDays + 1;

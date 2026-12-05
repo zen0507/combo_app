@@ -258,13 +258,46 @@ class _TransactionEditorSheetState
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(appPreferencesProvider);
-    final budgetOverview = ref.watch(financeBudgetOverviewProvider);
+    final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
+    final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
     final categories = (ref.watch(financeCategoriesProvider).value ?? [])
         .where((c) => c.type == _type)
         .toList();
-    final budgetByCatId = {
-      for (final b in budgetOverview.categories) b.category.id: b,
-    };
+
+    final dateRange =
+        FinanceRepository.rangeForBudgetPeriod(BudgetPeriod.monthly, _date);
+    final monthKey =
+        FinanceRepository.periodKeyFor(BudgetPeriod.monthly, _date);
+    final spentByCat = <int, double>{};
+    for (final row in allTx) {
+      final tx = row.transaction;
+      if (tx.type != TransactionType.expense || tx.categoryId == null) continue;
+      if (!tx.transactionDate.isBefore(dateRange.start) &&
+          !tx.transactionDate.isAfter(dateRange.end)) {
+        spentByCat[tx.categoryId!] =
+            (spentByCat[tx.categoryId!] ?? 0.0) + tx.amount;
+      }
+    }
+    final remainingDays =
+        FinanceRepository.remainingDaysInRange(dateRange.start, dateRange.end);
+    final catById = {for (final c in categories) c.id: c};
+    final budgetByCatId = <int, CategoryBudgetStatus>{};
+    for (final b in allBudgets) {
+      if (b.periodType != BudgetPeriodType.monthly ||
+          b.periodKey != monthKey ||
+          b.amount <= 0) {
+        continue;
+      }
+      final cat = catById[b.categoryId];
+      if (cat == null) continue;
+      budgetByCatId[b.categoryId] = CategoryBudgetStatus(
+        category: cat,
+        allocated: b.amount,
+        spent: spentByCat[b.categoryId] ?? 0.0,
+        remainingDays: remainingDays,
+      );
+    }
+
     final selectedBudgetStatus =
         _type == TransactionType.expense && _categoryId != null
             ? budgetByCatId[_categoryId]
@@ -992,10 +1025,17 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
       title: Text(
         widget.type == TransactionType.expense
             ? 'New Expense Category'
             : 'New Income Category',
+        style: const TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          color: MoneyDesignColors.textPrimary,
+        ),
       ),
       content: TextField(
         controller: _controller,
@@ -1004,6 +1044,10 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
         decoration: InputDecoration(
           labelText: 'Category Name',
           errorText: _error,
+          isDense: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       actions: [
@@ -1014,9 +1058,11 @@ class _QuickCategoryDialogState extends State<_QuickCategoryDialog> {
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: MoneyDesignColors.tealPrimary,
+            foregroundColor: Colors.white,
           ),
           onPressed: () {
-            final name = _controller.text.trim();
+            final name =
+                _controller.text.trim().replaceAll(RegExp(r'\s+'), ' ');
             if (name.isEmpty) {
               setState(() => _error = 'Enter a category name');
               return;

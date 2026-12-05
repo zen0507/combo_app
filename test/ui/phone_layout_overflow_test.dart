@@ -7,6 +7,7 @@ import 'package:combo_app/core/database/tables/vault_tables.dart';
 import 'package:combo_app/core/services/backup_service.dart';
 import 'package:combo_app/core/services/encryption_service.dart';
 import 'package:combo_app/core/services/security_service.dart';
+import 'package:combo_app/features/finance/data/finance_repository.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -102,9 +103,12 @@ void main() {
     final financeCats = await db.financeDao.getAllCategories();
     final foodCat =
         financeCats.firstWhere((c) => c.name == 'Food & Groceries');
-    await db.financeDao.updateCategory(
-      foodCat.id,
-      const FinanceCategoriesCompanion(budgetAmount: Value(5000)),
+    final now = DateTime.now();
+    await db.financeDao.upsertCategoryBudget(
+      categoryId: foodCat.id,
+      periodType: BudgetPeriodType.monthly,
+      periodKey: FinanceRepository.periodKeyFor(BudgetPeriod.monthly, now),
+      amount: 5000,
     );
     await db.financeDao.insertTransaction(
       FinanceTransactionsCompanion.insert(
@@ -178,6 +182,14 @@ void main() {
     await tester.tap(find.text('Budgets'));
     await tester.pumpAndSettle();
     expect(find.text('MONTHLY'), findsOneWidget);
+
+    // Open compact Add Budget modal on 360x800 @ 1.15x scale -> no overflow
+    await tester.tap(find.byKey(const Key('budgets_add_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Budget'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Food & Groceries'));
     await tester.pumpAndSettle();
     expect(find.text('Food & Groceries Transactions'), findsOneWidget);

@@ -25,6 +25,7 @@ part 'app_database.g.dart';
     VaultItems,
     FinanceCategories,
     FinanceTransactions,
+    CategoryBudgets,
     TaskCategories,
     Tasks,
     Subtasks,
@@ -43,7 +44,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
@@ -72,16 +73,118 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 4) {
           final existing = await select(financeCategories).get();
-          bool exists(String name, TransactionType type) => existing.any(
-                (c) =>
-                    c.type == type &&
-                    c.name.trim().toLowerCase() == name.trim().toLowerCase(),
-              );
+          bool hasMatch(String name, TransactionType type) {
+            final lower = name.trim().toLowerCase();
+            return existing.any((c) {
+              if (c.type != type) return false;
+              final existingLower = c.name.trim().toLowerCase();
+              if (existingLower == lower) return true;
+              if (lower == 'food & groceries' &&
+                  existingLower == 'food & dining') {
+                return true;
+              }
+              if (lower == 'transportation' && existingLower == 'transport') {
+                return true;
+              }
+              if (lower == 'investments / interest' &&
+                  existingLower == 'investments') {
+                return true;
+              }
+              return false;
+            });
+          }
+
           for (final cat in _defaultFinanceCategoryCompanions()) {
-            if (!exists(cat.name.value, cat.type.value)) {
+            if (!hasMatch(cat.name.value, cat.type.value)) {
               await into(financeCategories).insert(cat);
             }
           }
+        }
+        if (from < 5) {
+          await m.createTable(categoryBudgets);
+
+          final now = DateTime.now();
+          final currentMonthKey =
+              '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
+
+          final cats = await select(financeCategories).get();
+          for (final cat in cats) {
+            if (cat.budgetAmount > 0 && cat.type == TransactionType.expense) {
+              await into(categoryBudgets).insert(
+                CategoryBudgetsCompanion.insert(
+                  categoryId: cat.id,
+                  periodType: BudgetPeriodType.monthly,
+                  periodKey: currentMonthKey,
+                  amount: cat.budgetAmount,
+                ),
+              );
+              await (update(financeCategories)
+                    ..where((t) => t.id.equals(cat.id)))
+                  .write(
+                const FinanceCategoriesCompanion(budgetAmount: Value(0.0)),
+              );
+            }
+          }
+
+          // Clean up only unused accidental default-seed duplicates from v4
+          // (never touching custom categories or categories with transactions/budgets).
+          final txs = await select(financeTransactions).get();
+          final budgets = await select(categoryBudgets).get();
+          final usedCatIds = <int>{
+            for (final t in txs)
+              if (t.categoryId != null) t.categoryId!,
+            for (final b in budgets) b.categoryId,
+          };
+
+          Future<void> dedupeDefaultPair(
+            String legacyName,
+            String newerName,
+            TransactionType type,
+          ) async {
+            final legacy = cats
+                .where(
+                  (c) =>
+                      c.type == type &&
+                      c.isDefault &&
+                      c.name.trim().toLowerCase() == legacyName.toLowerCase(),
+                )
+                .firstOrNull;
+            final newer = cats
+                .where(
+                  (c) =>
+                      c.type == type &&
+                      c.isDefault &&
+                      c.name.trim().toLowerCase() == newerName.toLowerCase(),
+                )
+                .firstOrNull;
+            if (legacy != null && newer != null) {
+              if (!usedCatIds.contains(newer.id)) {
+                await (delete(financeCategories)
+                      ..where((t) => t.id.equals(newer.id)))
+                    .go();
+              } else if (!usedCatIds.contains(legacy.id)) {
+                await (delete(financeCategories)
+                      ..where((t) => t.id.equals(legacy.id)))
+                    .go();
+              }
+            }
+          }
+
+          await dedupeDefaultPair(
+            'Food & Dining',
+            'Food & Groceries',
+            TransactionType.expense,
+          );
+          await dedupeDefaultPair(
+            'Transport',
+            'Transportation',
+            TransactionType.expense,
+          );
+          await dedupeDefaultPair(
+            'Investments',
+            'Investments / Interest',
+            TransactionType.income,
+          );
         }
       },
     );

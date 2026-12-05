@@ -130,6 +130,7 @@ class BackupService {
     final vaultItems = await db.vaultDao.getAllItems();
     final financeCategories = await db.financeDao.getAllCategories();
     final financeTransactions = await db.financeDao.getAllTransactions();
+    final categoryBudgets = await db.financeDao.getAllCategoryBudgets();
     final taskCategories = await db.taskDao.getAllCategories();
     final tasks = await db.taskDao.getAllTasks();
     final subtasks = await db.taskDao.getAllSubtasks();
@@ -190,6 +191,17 @@ class BackupService {
                 'transactionDate': t.transactionDate.toIso8601String(),
                 'createdAt': t.createdAt.toIso8601String(),
                 'updatedAt': t.updatedAt.toIso8601String(),
+              })
+          .toList(),
+      'categoryBudgets': categoryBudgets
+          .map((b) => {
+                'id': b.id,
+                'categoryId': b.categoryId,
+                'periodType': b.periodType.name,
+                'periodKey': b.periodKey,
+                'amount': b.amount,
+                'createdAt': b.createdAt.toIso8601String(),
+                'updatedAt': b.updatedAt.toIso8601String(),
               })
           .toList(),
       'taskCategories': taskCategories
@@ -357,6 +369,9 @@ class BackupService {
     final financeTransactions =
         (snapshot['financeTransactions'] as List<dynamic>? ?? [])
             .cast<Map<String, dynamic>>();
+    final categoryBudgets =
+        (snapshot['categoryBudgets'] as List<dynamic>? ?? [])
+            .cast<Map<String, dynamic>>();
     final taskCategories = (snapshot['taskCategories'] as List<dynamic>? ?? [])
         .cast<Map<String, dynamic>>();
     final tasks =
@@ -374,6 +389,7 @@ class BackupService {
       await db.delete(db.tasks).go();
       await db.delete(db.taskCategories).go();
       await db.delete(db.financeTransactions).go();
+      await db.delete(db.categoryBudgets).go();
       await db.delete(db.financeCategories).go();
       await db.delete(db.vaultItems).go();
       await db.delete(db.vaultFolders).go();
@@ -448,6 +464,21 @@ class BackupService {
                     DateTime.parse(t['transactionDate'] as String),
                 createdAt: Value(DateTime.parse(t['createdAt'] as String)),
                 updatedAt: Value(DateTime.parse(t['updatedAt'] as String)),
+              ),
+            );
+      }
+
+      for (final b in categoryBudgets) {
+        await db.into(db.categoryBudgets).insert(
+              CategoryBudgetsCompanion.insert(
+                id: Value(b['id'] as int),
+                categoryId: b['categoryId'] as int,
+                periodType:
+                    BudgetPeriodType.values.byName(b['periodType'] as String),
+                periodKey: b['periodKey'] as String,
+                amount: (b['amount'] as num).toDouble(),
+                createdAt: Value(DateTime.parse(b['createdAt'] as String)),
+                updatedAt: Value(DateTime.parse(b['updatedAt'] as String)),
               ),
             );
       }

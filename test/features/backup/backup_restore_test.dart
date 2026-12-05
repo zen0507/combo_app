@@ -92,6 +92,14 @@ void main() {
       name: 'Consulting',
       type: TransactionType.income,
     );
+    final foodCat = (await sourceDb.financeDao.getAllCategories())
+        .firstWhere((c) => c.name == 'Food & Groceries');
+    await financeRepo.setCategoryPeriodBudget(
+      categoryId: foodCat.id,
+      period: BudgetPeriod.monthly,
+      anchorDate: DateTime(2026, 11, 20),
+      amount: 4500.0,
+    );
     await financeRepo.addTransaction(
       title: 'Client Retainer',
       amount: 1850.0,
@@ -190,6 +198,10 @@ void main() {
     final txRows = await targetDb.financeDao.watchTransactions().first;
     expect(txRows.single.transaction.amount, 1850.0);
     expect(txRows.single.category?.name, 'Consulting');
+    final restoredBudgets = await targetDb.financeDao.getAllCategoryBudgets();
+    expect(restoredBudgets.length, 1);
+    expect(restoredBudgets.single.periodKey, '2026-11');
+    expect(restoredBudgets.single.amount, 4500.0);
 
     // Verify Task, subtasks, and rescheduled reminder
     final restoredTasks = await targetDb.taskDao.getAllTasks();

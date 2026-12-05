@@ -31,7 +31,9 @@ class TransactionWithCategory {
   final FinanceCategory? category;
 }
 
-@DriftAccessor(tables: [FinanceCategories, FinanceTransactions])
+@DriftAccessor(
+  tables: [FinanceCategories, FinanceTransactions, CategoryBudgets],
+)
 class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
   FinanceDao(super.db);
 
@@ -63,6 +65,83 @@ class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
 
   Future<int> deleteCategory(int id) {
     return (delete(financeCategories)..where((t) => t.id.equals(id))).go();
+  }
+
+  Stream<List<CategoryBudget>> watchCategoryBudgets({
+    BudgetPeriodType? periodType,
+    String? periodKey,
+  }) {
+    final query = select(categoryBudgets);
+    if (periodType != null) {
+      query.where((t) => t.periodType.equalsValue(periodType));
+    }
+    if (periodKey != null) {
+      query.where((t) => t.periodKey.equals(periodKey));
+    }
+    return query.watch();
+  }
+
+  Future<List<CategoryBudget>> getAllCategoryBudgets() {
+    return select(categoryBudgets).get();
+  }
+
+  Future<void> upsertCategoryBudget({
+    required int categoryId,
+    required BudgetPeriodType periodType,
+    required String periodKey,
+    required double amount,
+  }) async {
+    if (amount <= 0) {
+      await clearCategoryBudget(
+        categoryId: categoryId,
+        periodType: periodType,
+        periodKey: periodKey,
+      );
+      return;
+    }
+
+    final existing = await (select(categoryBudgets)
+          ..where(
+            (t) =>
+                t.categoryId.equals(categoryId) &
+                t.periodType.equalsValue(periodType) &
+                t.periodKey.equals(periodKey),
+          ))
+        .getSingleOrNull();
+
+    if (existing != null) {
+      await (update(categoryBudgets)..where((t) => t.id.equals(existing.id)))
+          .write(
+        CategoryBudgetsCompanion(
+          amount: Value(amount),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    } else {
+      await into(categoryBudgets).insert(
+        CategoryBudgetsCompanion.insert(
+          categoryId: categoryId,
+          periodType: periodType,
+          periodKey: periodKey,
+          amount: amount,
+        ),
+      );
+    }
+  }
+
+  Future<int> clearCategoryBudget({
+    required int categoryId,
+    required BudgetPeriodType periodType,
+    required String periodKey,
+  }) {
+    return (delete(categoryBudgets)
+          ..where(
+            (t) =>
+                t.categoryId.equals(categoryId) &
+                t.periodType.equalsValue(periodType) &
+                t.periodKey.equals(periodKey),
+          ))
+        .go();
   }
 
   Stream<List<TransactionWithCategory>> watchTransactions({

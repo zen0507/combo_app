@@ -14,20 +14,22 @@ import 'finance_charts.dart';
 import 'finance_transaction_sheet.dart';
 
 /// Dedicated Category Budget Details screen:
-/// - Shows selected category's allocated budget, total spent, remaining budget, and progress
-/// - Filtered strictly to the selected budget period (`start` .. `end`) and `categoryId`
-/// - Supports editing/deleting the budget and viewing/editing/deleting individual transactions
+/// - Displays the selected category's allocation for THAT specific period only
+/// - Filters transactions strictly to [categoryId] and [start]..[end]
+/// - Supports period-specific budget editing/removal without affecting other periods
 class CategoryBudgetDetailsScreen extends ConsumerWidget {
   const CategoryBudgetDetailsScreen({
     super.key,
     required this.categoryId,
     required this.period,
+    required this.anchorDate,
     required this.start,
     required this.end,
   });
 
   final int categoryId;
   final BudgetPeriod period;
+  final DateTime anchorDate;
   final DateTime start;
   final DateTime end;
 
@@ -36,6 +38,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
     final prefs = ref.watch(appPreferencesProvider);
     final currencySymbol = prefs.currencySymbol;
     final categories = ref.watch(financeCategoriesProvider).value ?? [];
+    final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
     final allRows = ref.watch(financeAllTransactionsProvider).value ?? [];
 
     final category =
@@ -48,6 +51,19 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
         body: const Center(child: Text('Category not found.')),
       );
     }
+
+    final periodType = FinanceRepository.toBudgetPeriodType(period);
+    final periodKey = FinanceRepository.periodKeyFor(period, anchorDate);
+    final allocated = allBudgets
+            .where(
+              (b) =>
+                  b.categoryId == categoryId &&
+                  b.periodType == periodType &&
+                  b.periodKey == periodKey,
+            )
+            .firstOrNull
+            ?.amount ??
+        0.0;
 
     final categoryRows = allRows.where((row) {
       final tx = row.transaction;
@@ -62,13 +78,12 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
       0.0,
       (sum, row) => sum + row.transaction.amount,
     );
-    final allocated =
-        FinanceRepository.scaleMonthlyBudget(category.budgetAmount, period);
     final remaining = allocated - spent;
     final hasBudget = allocated > 0;
     final isOver = hasBudget && spent > allocated;
-    final progress =
-        allocated <= 0 ? (spent > 0 ? 1.0 : 0.0) : (spent / allocated).clamp(0.0, 1.0);
+    final progress = allocated <= 0
+        ? (spent > 0 ? 1.0 : 0.0)
+        : (spent / allocated).clamp(0.0, 1.0);
 
     final periodRangeLabel =
         '${DateFormat('dd-MMM-yyyy').format(start)} -> ${DateFormat('dd-MMM-yyyy').format(end)}';
@@ -91,17 +106,18 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
             style: TextButton.styleFrom(
               foregroundColor: MoneyDesignColors.tealPrimary,
             ),
-            onPressed: () => showEditCategoryBudgetDialog(
+            onPressed: () => showAddOrEditBudgetDialog(
               context,
               ref,
-              category,
               period: period,
+              anchorDate: anchorDate,
+              initialCategory: category,
             ),
             child: Text(hasBudget ? 'Edit' : 'Set Budget'),
           ),
           if (hasBudget)
             IconButton(
-              tooltip: 'Clear Budget',
+              tooltip: 'Remove Budget',
               onPressed: () => _clearBudget(context, ref, category),
               icon: const Icon(
                 Icons.delete_outline,
@@ -254,6 +270,7 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                   context,
                   initialType: TransactionType.expense,
                   initialCategoryId: categoryId,
+                  initialDate: _defaultDateForPeriod(),
                 ),
                 icon: const Icon(Icons.add, size: 17),
                 label: const Text('Add Expense'),
@@ -359,6 +376,12 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
     );
   }
 
+  DateTime _defaultDateForPeriod() {
+    final now = DateTime.now();
+    if (!now.isBefore(start) && !now.isAfter(end)) return now;
+    return start;
+  }
+
   Future<void> _clearBudget(
     BuildContext context,
     WidgetRef ref,
@@ -366,13 +389,17 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
   ) async {
     final ok = await showConfirmDialog(
       context,
-      title: 'Clear Budget?',
-      message: 'Remove the monthly budget limit for "${category.name}"?',
+      title: 'Remove Budget?',
+      message:
+          'Remove the budget limit for "${category.name}" in this period?',
     );
     if (ok) {
-      await ref
-          .read(financeRepositoryProvider)
-          .updateCategoryBudget(category.id, 0.0);
+      await ref.read(financeRepositoryProvider).setCategoryPeriodBudget(
+            categoryId: category.id,
+            period: period,
+            anchorDate: anchorDate,
+            amount: 0.0,
+          );
     }
   }
 

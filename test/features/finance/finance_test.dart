@@ -22,7 +22,7 @@ class _TestDatabaseNotifier extends AppDatabaseNotifier {
 
 void main() {
   test(
-      'FinanceRepository prevents duplicate categories and scales Weekly/Monthly/Yearly budgets',
+      'FinanceRepository prevents duplicate categories and keeps Monthly/Weekly/Yearly budgets strictly isolated',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
@@ -31,44 +31,114 @@ void main() {
     final categories = await db.financeDao.getAllCategories();
     final salaryCat = categories.firstWhere((c) => c.name == 'Salary');
     final foodCat = categories.firstWhere((c) => c.name == 'Food & Groceries');
+    final shoppingCat = categories.firstWhere((c) => c.name == 'Shopping');
 
-    // Duplicate category check (case-insensitive) returns same id
+    // Duplicate category check (case & whitespace normalized) returns existing ID
     final dupId = await repo.createCategory(
-      name: 'food & groceries',
+      name: '  food   &  groceries ',
       type: TransactionType.expense,
     );
     expect(dupId, foodCat.id);
 
     final customCatId = await repo.createCategory(
-      name: 'Side Hustle',
-      type: TransactionType.income,
+      name: 'Education',
+      type: TransactionType.expense,
     );
     expect(customCatId, greaterThan(0));
 
-    // Weekly/Monthly/Yearly scaling
-    expect(
-      FinanceRepository.scaleMonthlyBudget(6500, BudgetPeriod.yearly),
-      78000,
+    // Period-specific budgets: November vs December, plus Weekly and Yearly
+    final novAnchor = DateTime(2026, 11, 10);
+    final decAnchor = DateTime(2026, 12, 5);
+
+    await repo.setCategoryPeriodBudget(
+      categoryId: foodCat.id,
+      period: BudgetPeriod.monthly,
+      anchorDate: novAnchor,
+      amount: 6500,
     );
-    expect(
-      FinanceRepository.scaleMonthlyBudget(6500, BudgetPeriod.weekly),
-      1500,
+    await repo.setCategoryPeriodBudget(
+      categoryId: shoppingCat.id,
+      period: BudgetPeriod.monthly,
+      anchorDate: decAnchor,
+      amount: 2200,
+    );
+    await repo.setCategoryPeriodBudget(
+      categoryId: foodCat.id,
+      period: BudgetPeriod.weekly,
+      anchorDate: decAnchor,
+      amount: 1500,
+    );
+    await repo.setCategoryPeriodBudget(
+      categoryId: customCatId,
+      period: BudgetPeriod.yearly,
+      anchorDate: decAnchor,
+      amount: 45000,
     );
 
-    final now = DateTime.now();
+    // Updating the same category & period overwrites cleanly with zero duplicates
+    await repo.setCategoryPeriodBudget(
+      categoryId: foodCat.id,
+      period: BudgetPeriod.monthly,
+      anchorDate: novAnchor,
+      amount: 7000,
+    );
+
+    final allBudgets = await db.financeDao.getAllCategoryBudgets();
+    final novKey = FinanceRepository.periodKeyFor(BudgetPeriod.monthly, novAnchor);
+    final decKey = FinanceRepository.periodKeyFor(BudgetPeriod.monthly, decAnchor);
+    final weekKey = FinanceRepository.periodKeyFor(BudgetPeriod.weekly, decAnchor);
+    final yearKey = FinanceRepository.periodKeyFor(BudgetPeriod.yearly, decAnchor);
+
+    final novBudgets = allBudgets
+        .where(
+          (b) =>
+              b.periodType == BudgetPeriodType.monthly && b.periodKey == novKey,
+        )
+        .toList();
+    final decBudgets = allBudgets
+        .where(
+          (b) =>
+              b.periodType == BudgetPeriodType.monthly && b.periodKey == decKey,
+        )
+        .toList();
+    final weekBudgets = allBudgets
+        .where(
+          (b) =>
+              b.periodType == BudgetPeriodType.weekly && b.periodKey == weekKey,
+        )
+        .toList();
+    final yearBudgets = allBudgets
+        .where(
+          (b) =>
+              b.periodType == BudgetPeriodType.yearly && b.periodKey == yearKey,
+        )
+        .toList();
+
+    expect(novBudgets.length, 1);
+    expect(novBudgets.single.categoryId, foodCat.id);
+    expect(novBudgets.single.amount, 7000);
+
+    expect(decBudgets.length, 1);
+    expect(decBudgets.single.categoryId, shoppingCat.id);
+    expect(decBudgets.single.amount, 2200);
+
+    expect(weekBudgets.single.amount, 1500);
+    expect(yearBudgets.single.amount, 45000);
+
+    // Transaction attachment remains intact across categories
     await repo.addTransaction(
       title: 'Paycheck',
       amount: 2000,
       type: TransactionType.income,
       categoryId: salaryCat.id,
-      transactionDate: now,
+      transactionDate: decAnchor,
     );
     await repo.addTransaction(
       title: 'Lunch',
-      amount: 25,
+      amount: 250,
       type: TransactionType.expense,
       categoryId: foodCat.id,
-      transactionDate: now,
+      transactionDate: decAnchor,
     );
 
     final rows = await repo.watchTransactions().first;
@@ -80,7 +150,7 @@ void main() {
   });
 
   testWidgets(
-      'FinanceScreen focuses on Overview + Calendar, filters active categories, and tracks Category Budgets',
+      'FinanceScreen focuses on Overview + Calendar, removes repeated fixed bottom footers, and isolates Budgets by period',
       (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final categories = await db.financeDao.getAllCategories();
@@ -110,7 +180,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Main screen Overview + Calendar tabs without budget clutter
+    // 1. Main Overview renders Total Balance / Income / Expenses & Recent Transactions
     expect(find.text('Money'), findsOneWidget);
     expect(find.text('OVERVIEW'), findsOneWidget);
     expect(find.text('CALENDAR'), findsOneWidget);
@@ -141,25 +211,29 @@ void main() {
 
     expect(find.text('Coffee Beans'), findsOneWidget);
 
-    // 3. Calendar tab displays real daily totals and empty message on empty dates
+    // 3. Calendar tab: no fixed Total Income / Total Expense / Balance footer;
+    // displays selected date details instead
     await tester.tap(find.text('CALENDAR'));
     await tester.pumpAndSettle();
     expect(find.text('Sun'), findsOneWidget);
-    // Empty day selection (day 1 if today != 1, or pick day 28 if today != 28)
+    expect(find.text('Total Income'), findsNothing);
+    expect(find.text('Total Expense'), findsNothing);
+
     final emptyDay = DateTime.now().day == 15 ? '16' : '15';
     await tester.tap(find.text(emptyDay));
     await tester.pumpAndSettle();
     expect(find.text('No transactions on this date.'), findsOneWidget);
 
-    // Return to Overview -> See All -> All Transactions
+    // Return to Overview -> See All -> All Transactions (no fixed footer)
     await tester.tap(find.text('OVERVIEW'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('See All'));
     await tester.pumpAndSettle();
     expect(find.text('All Transactions'), findsOneWidget);
+    expect(find.text('Total Income'), findsNothing);
     expect(find.text('Coffee Beans'), findsOneWidget);
 
-    // Category filter sheet shows ONLY active used/created/budgeted categories (not unused 'Personal Care')
+    // Category filter sheet shows ONLY active used categories (not unused 'Personal Care')
     await tester.tap(find.text('Category'));
     await tester.pumpAndSettle();
     final filterSheet = find.byType(BottomSheet);
@@ -190,7 +264,8 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // 4. Budgets screen shows ONLY active categories (Food & Groceries + Transportation, NOT Personal Care)
+    // 4. Budgets screen: period-isolated empty state -> add budget in current month ->
+    // next month does NOT copy it -> set different budget next month -> back restores original
     await tester.tap(find.byKey(const Key('finance_menu_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Budgets'));
@@ -199,23 +274,93 @@ void main() {
     expect(find.text('MONTHLY'), findsOneWidget);
     expect(find.text('WEEKLY'), findsOneWidget);
     expect(find.text('YEARLY'), findsOneWidget);
-    expect(find.text(foodCat.name), findsOneWidget);
-    expect(find.text('Personal Care'), findsNothing);
+    expect(find.text('No Budgets Set for This Period'), findsOneWidget);
+    expect(find.text('Total Income'), findsNothing);
 
-    // Set a budget on Food & Groceries -> navigate to Category Budget Details
-    await tester.tap(find.text('Set Budget').first);
+    // Open Add Budget modal & verify category picker excludes unused default library
+    await tester.tap(find.byKey(const Key('budgets_add_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('budget_category_picker')));
+    await tester.pumpAndSettle();
+    final pickerSheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(
+        of: pickerSheet,
+        matching: find.text('Food & Groceries'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: pickerSheet,
+        matching: find.text('Personal Care'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(
+      find.descendant(
+        of: pickerSheet,
+        matching: find.text('Food & Groceries'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('budget_amount_field')),
+      '6500',
+    );
+    await tester.tap(find.byKey(const Key('budget_save_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Food & Groceries'), findsOneWidget);
+    expect(find.textContaining('6,500'), findsWidgets);
+
+    // Navigate to next month -> current month's budget must NOT copy forward!
+    await tester.tap(find.byKey(const Key('budgets_next_period')));
+    await tester.pumpAndSettle();
+    expect(find.text('No Budgets Set for This Period'), findsOneWidget);
+    expect(find.text('Food & Groceries'), findsNothing);
+
+    // Create a custom category + budget in next month
+    await tester.tap(find.byKey(const Key('budgets_add_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('budget_category_picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('budget_create_category_row')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      '1000',
+      find.byKey(const Key('budget_new_category_input')),
+      'Trip Fund',
     );
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byKey(const Key('budget_new_category_add_btn')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1,000'), findsWidgets);
 
+    await tester.enterText(
+      find.byKey(const Key('budget_amount_field')),
+      '1800',
+    );
+    await tester.tap(find.byKey(const Key('budget_save_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Trip Fund'), findsOneWidget);
+
+    // Navigate back to previous month -> original Food & Groceries budget unchanged!
+    await tester.tap(find.byKey(const Key('budgets_prev_period')));
+    await tester.pumpAndSettle();
+    expect(find.text('Food & Groceries'), findsOneWidget);
+    expect(find.text('Trip Fund'), findsNothing);
+
+    // Switch to WEEKLY & YEARLY -> both start empty and independent
+    await tester.tap(find.text('WEEKLY'));
+    await tester.pumpAndSettle();
+    expect(find.text('No Budgets Set for This Period'), findsOneWidget);
+    await tester.tap(find.text('YEARLY'));
+    await tester.pumpAndSettle();
+    expect(find.text('No Budgets Set for This Period'), findsOneWidget);
+
+    await tester.tap(find.text('MONTHLY'));
+    await tester.pumpAndSettle();
+
+    // Navigate into Category Budget Details -> shows ONLY Food & Groceries transactions
     await tester.tap(find.text(foodCat.name));
     await tester.pumpAndSettle();
     expect(find.text('Food & Groceries Transactions'), findsOneWidget);

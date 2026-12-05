@@ -39,19 +39,23 @@ class CategoryBudgetStatus {
 class FinanceBudgetOverview {
   const FinanceBudgetOverview({
     required this.period,
+    required this.periodKey,
     required this.start,
     required this.end,
     required this.categories,
     required this.totalCategoryAllocated,
     required this.totalSpent,
+    required this.remainingDays,
   });
 
   final BudgetPeriod period;
+  final String periodKey;
   final DateTime start;
   final DateTime end;
   final List<CategoryBudgetStatus> categories;
   final double totalCategoryAllocated;
   final double totalSpent;
+  final int remainingDays;
 
   double get effectiveTotalBudget => totalCategoryAllocated;
 
@@ -64,6 +68,8 @@ class FinanceBudgetOverview {
 
   bool get isOverBudget =>
       totalCategoryAllocated > 0 && totalSpent > totalCategoryAllocated;
+
+  bool get isPastPeriod => remainingDays <= 0;
 }
 
 /// Active period + anchor date state for the Budgets screen.
@@ -239,23 +245,31 @@ final financeAllTimeSummaryProvider = StreamProvider<FinanceSummary>((ref) {
   return ref.watch(financeRepositoryProvider).watchSummary();
 });
 
+/// Stream of all period-specific category budget records across all months/weeks/years.
+final financeAllCategoryBudgetsProvider =
+    StreamProvider<List<CategoryBudget>>((ref) {
+  return ref.watch(financeRepositoryProvider).watchCategoryBudgets();
+});
+
 /// Returns deduplicated categories actually used in transactions, created
-/// manually by the user, or explicitly allocated a budget.
+/// manually by the user, or allocated a budget in any period.
 final financeActiveFilterCategoriesProvider = Provider<List<FinanceCategory>>((ref) {
   final categories = ref.watch(financeCategoriesProvider).value ?? [];
   final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
+  final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
 
-  final usedIds = <int>{};
-  for (final row in allTx) {
-    final cid = row.transaction.categoryId;
-    if (cid != null) usedIds.add(cid);
-  }
+  final usedIds = <int>{
+    for (final row in allTx)
+      if (row.transaction.categoryId != null) row.transaction.categoryId!,
+    for (final b in allBudgets)
+      if (b.amount > 0) b.categoryId,
+  };
 
   final seenIds = <int>{};
   final result = <FinanceCategory>[];
   for (final cat in categories) {
     if (seenIds.contains(cat.id)) continue;
-    if (usedIds.contains(cat.id) || !cat.isDefault || cat.budgetAmount > 0) {
+    if (usedIds.contains(cat.id) || !cat.isDefault) {
       seenIds.add(cat.id);
       result.add(cat);
     }
@@ -264,57 +278,101 @@ final financeActiveFilterCategoriesProvider = Provider<List<FinanceCategory>>((r
   return result;
 });
 
-/// Period-aware budget overview showing ONLY categories selected/used,
-/// manually created, or explicitly allocated a budget.
+/// Deduplicated expense categories eligible for the compact Add Budget picker:
+/// ONLY categories the user has used in expenses, manually created, or
+/// previously allocated a budget to (excluding the unused default library).
+final financeBudgetSelectableCategoriesProvider =
+    Provider<List<FinanceCategory>>((ref) {
+  final categories = ref.watch(financeCategoriesProvider).value ?? [];
+  final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
+  final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
+
+  final eligibleIds = <int>{
+    for (final row in allTx)
+      if (row.transaction.type == TransactionType.expense &&
+          row.transaction.categoryId != null)
+        row.transaction.categoryId!,
+    for (final b in allBudgets) b.categoryId,
+  };
+
+  final seenIds = <int>{};
+  final result = <FinanceCategory>[];
+  for (final cat in categories) {
+    if (cat.type != TransactionType.expense || seenIds.contains(cat.id)) {
+      continue;
+    }
+    if (eligibleIds.contains(cat.id) || !cat.isDefault) {
+      seenIds.add(cat.id);
+      result.add(cat);
+    }
+  }
+  result.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return result;
+});
+
+/// Period-aware budget overview showing ONLY budgets actually allocated for
+/// the selected [BudgetPeriod] and date window, with expenses strictly inside [start]..[end].
 final financePeriodBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
   final periodState = ref.watch(budgetPeriodProvider);
   final range = periodState.range;
+  final periodKey = FinanceRepository.periodKeyFor(
+    periodState.period,
+    periodState.anchorDate,
+  );
   final categories = ref.watch(financeCategoriesProvider).value ?? [];
+  final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
   final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
 
   return _buildOverviewForRange(
     period: periodState.period,
+    periodKey: periodKey,
     start: range.start,
     end: range.end,
     categories: categories,
+    allBudgets: allBudgets,
     allTransactions: allTx,
   );
 });
 
-/// Current month's budget overview used by Dashboard & default quick checks.
+/// Current month's budget overview used by Dashboard & monthly hints.
 final financeBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
   final now = DateTime.now();
   final range =
       FinanceRepository.rangeForBudgetPeriod(BudgetPeriod.monthly, now);
+  final periodKey = FinanceRepository.periodKeyFor(BudgetPeriod.monthly, now);
   final categories = ref.watch(financeCategoriesProvider).value ?? [];
+  final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
   final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
 
   return _buildOverviewForRange(
     period: BudgetPeriod.monthly,
+    periodKey: periodKey,
     start: range.start,
     end: range.end,
     categories: categories,
+    allBudgets: allBudgets,
     allTransactions: allTx,
   );
 });
 
 FinanceBudgetOverview _buildOverviewForRange({
   required BudgetPeriod period,
+  required String periodKey,
   required DateTime start,
   required DateTime end,
   required List<FinanceCategory> categories,
+  required List<CategoryBudget> allBudgets,
   required List<TransactionWithCategory> allTransactions,
 }) {
-  final usedCategoryIds = <int>{};
+  final periodType = FinanceRepository.toBudgetPeriodType(period);
+  final catById = {for (final c in categories) c.id: c};
+
   final spentByCatId = <int, double>{};
   var totalSpent = 0.0;
 
   for (final row in allTransactions) {
     final tx = row.transaction;
     if (tx.type != TransactionType.expense) continue;
-    if (tx.categoryId != null) {
-      usedCategoryIds.add(tx.categoryId!);
-    }
     if (!tx.transactionDate.isBefore(start) && !tx.transactionDate.isAfter(end)) {
       totalSpent += tx.amount;
       if (tx.categoryId != null) {
@@ -325,29 +383,29 @@ FinanceBudgetOverview _buildOverviewForRange({
   }
 
   final remainingDays = FinanceRepository.remainingDaysInRange(start, end);
-  final seenIds = <int>{};
+  final seenCategoryIds = <int>{};
   final statuses = <CategoryBudgetStatus>[];
   var totalAllocated = 0.0;
 
-  for (final cat in categories) {
-    if (cat.type != TransactionType.expense || seenIds.contains(cat.id)) {
+  for (final budget in allBudgets) {
+    if (budget.periodType != periodType ||
+        budget.periodKey != periodKey ||
+        budget.amount <= 0) {
       continue;
     }
-    final include = usedCategoryIds.contains(cat.id) ||
-        !cat.isDefault ||
-        cat.budgetAmount > 0;
-    if (!include) continue;
+    final cat = catById[budget.categoryId];
+    if (cat == null ||
+        cat.type != TransactionType.expense ||
+        seenCategoryIds.contains(cat.id)) {
+      continue;
+    }
 
-    seenIds.add(cat.id);
-    final allocated = FinanceRepository.scaleMonthlyBudget(
-      cat.budgetAmount,
-      period,
-    );
-    totalAllocated += allocated;
+    seenCategoryIds.add(cat.id);
+    totalAllocated += budget.amount;
     statuses.add(
       CategoryBudgetStatus(
         category: cat,
-        allocated: allocated,
+        allocated: budget.amount,
         spent: spentByCatId[cat.id] ?? 0.0,
         remainingDays: remainingDays,
       ),
@@ -362,10 +420,12 @@ FinanceBudgetOverview _buildOverviewForRange({
 
   return FinanceBudgetOverview(
     period: period,
+    periodKey: periodKey,
     start: start,
     end: end,
     categories: statuses,
     totalCategoryAllocated: totalAllocated,
     totalSpent: totalSpent,
+    remainingDays: remainingDays,
   );
 }
