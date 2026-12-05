@@ -247,23 +247,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings & Backup'), findsOneWidget);
 
-    final financeCats = await db.financeDao.getAllCategories();
-    final foodCat =
-        financeCats.firstWhere((c) => c.name == 'Food & Groceries');
-    await db.financeDao.updateCategory(
-      foodCat.id,
-      const FinanceCategoriesCompanion(budgetAmount: Value(5000)),
-    );
-    await db.financeDao.insertTransaction(
-      FinanceTransactionsCompanion.insert(
-        title: 'Fresh Vegetables',
-        amount: 320,
-        type: TransactionType.expense,
-        categoryId: Value(foodCat.id),
-        transactionDate: DateTime.now(),
-      ),
-    );
-
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });

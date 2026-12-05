@@ -194,31 +194,37 @@ class CategoryBudgetDetailsScreen extends ConsumerWidget {
                       ),
                     ),
                     if (hasBudget)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            isOver ? 'Over Budget' : 'Remaining',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: MoneyDesignColors.mutedText,
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              isOver ? 'Over Budget' : 'Remaining',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: MoneyDesignColors.mutedText,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            AppFormatters.currency(
-                              isOver ? -remaining : remaining,
-                              symbol: currencySymbol,
+                            const SizedBox(height: 2),
+                            Text(
+                              AppFormatters.currency(
+                                isOver ? -remaining : remaining,
+                                symbol: currencySymbol,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: isOver
+                                    ? MoneyDesignColors.expenseRed
+                                    : MoneyDesignColors.incomeGreen,
+                              ),
                             ),
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: isOver
-                                  ? MoneyDesignColors.expenseRed
-                                  : MoneyDesignColors.incomeGreen,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                   ],
                 ),

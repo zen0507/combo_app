@@ -165,22 +165,25 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
 
         // Scrollable calendar grid + Selected Day summary
         Expanded(
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              // Calendar Grid
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: totalCells,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 7,
-                    mainAxisSpacing: 3,
-                    crossAxisSpacing: 3,
-                    childAspectRatio: 0.92,
-                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Calendar Grid
+                Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: totalCells,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      mainAxisSpacing: 3,
+                      crossAxisSpacing: 3,
+                      mainAxisExtent: 58,
+                    ),
                   itemBuilder: (context, index) {
                     final dayNumber = index - leadingEmpty + 1;
                     if (dayNumber < 1 || dayNumber > daysInMonth) {
@@ -449,15 +452,16 @@ class _FinanceCalendarViewState extends ConsumerState<FinanceCalendarView> {
                   ),
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
 
         // Bottom Monthly Totals Summary Bar (matching Calendar reference screenshot)
         Container(
-          color: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           decoration: const BoxDecoration(
+            color: Colors.white,
             border: Border(
               top: BorderSide(color: MoneyDesignColors.borderGrey),
             ),

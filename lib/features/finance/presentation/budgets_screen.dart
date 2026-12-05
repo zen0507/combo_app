@@ -182,9 +182,9 @@ class BudgetsScreen extends ConsumerWidget {
 
           // Sticky bottom summary bar (`Budget | Expense | Remaining`)
           Container(
-            color: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
             decoration: const BoxDecoration(
+              color: Colors.white,
               border: Border(
                 top: BorderSide(color: MoneyDesignColors.borderGrey),
               ),
@@ -474,8 +474,9 @@ class _CompactBudgetCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
                             'Expense ${AppFormatters.currency(item.spent, symbol: currencySymbol)}',
                             maxLines: 1,
@@ -487,31 +488,42 @@ class _CompactBudgetCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (hasBudget)
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                isOver
-                                    ? 'Over ${AppFormatters.currency(-item.remaining, symbol: currencySymbol)}'
-                                    : 'Remaining ${AppFormatters.currency(item.remaining, symbol: currencySymbol)}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: isOver
-                                      ? MoneyDesignColors.expenseRed
-                                      : MoneyDesignColors.incomeGreen,
-                                ),
+                        if (hasBudget) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    isOver
+                                        ? 'Over ${AppFormatters.currency(-item.remaining, symbol: currencySymbol)}'
+                                        : 'Remaining ${AppFormatters.currency(item.remaining, symbol: currencySymbol)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isOver
+                                          ? MoneyDesignColors.expenseRed
+                                          : MoneyDesignColors.incomeGreen,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Per day ${AppFormatters.currency(item.perDayRemaining < 0 ? 0 : item.perDayRemaining, symbol: currencySymbol)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: MoneyDesignColors.mutedText,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                'Per day ${AppFormatters.currency(item.perDayRemaining < 0 ? 0 : item.perDayRemaining, symbol: currencySymbol)}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: MoneyDesignColors.mutedText,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
+                        ],
                       ],
                     ),
                   ],

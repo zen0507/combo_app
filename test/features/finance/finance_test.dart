@@ -162,9 +162,28 @@ void main() {
     // Category filter sheet shows ONLY active used/created/budgeted categories (not unused 'Personal Care')
     await tester.tap(find.text('Category'));
     await tester.pumpAndSettle();
-    expect(find.text('Food & Groceries'), findsOneWidget);
-    expect(find.text('Transportation'), findsOneWidget);
-    expect(find.text('Personal Care'), findsNothing);
+    final filterSheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(
+        of: filterSheet,
+        matching: find.text('Food & Groceries'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: filterSheet,
+        matching: find.text('Transportation'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: filterSheet,
+        matching: find.text('Personal Care'),
+      ),
+      findsNothing,
+    );
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
 
@@ -186,7 +205,13 @@ void main() {
     // Set a budget on Food & Groceries -> navigate to Category Budget Details
     await tester.tap(find.text('Set Budget').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '1000');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '1000',
+    );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.textContaining('1,000'), findsWidgets);
