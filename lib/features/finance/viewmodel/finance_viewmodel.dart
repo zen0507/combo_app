@@ -334,6 +334,22 @@ final financePeriodBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref
   );
 });
 
+/// Reactive preview of previous month's eligible positive remaining budgets
+/// that can be carried forward into the selected month.
+final financeCarryForwardPreviewProvider = Provider<CarryForwardPreview>((ref) {
+  final periodState = ref.watch(budgetPeriodProvider);
+  final categories = ref.watch(financeCategoriesProvider).value ?? [];
+  final allBudgets = ref.watch(financeAllCategoryBudgetsProvider).value ?? [];
+  final allTx = ref.watch(financeAllTransactionsProvider).value ?? [];
+
+  return FinanceRepository.buildCarryForwardPreview(
+    destinationMonthAnchor: periodState.anchorDate,
+    categories: categories,
+    allBudgets: allBudgets,
+    allTransactions: allTx,
+  );
+});
+
 /// Current month's budget overview used by Dashboard & monthly hints.
 final financeBudgetOverviewProvider = Provider<FinanceBudgetOverview>((ref) {
   final now = DateTime.now();

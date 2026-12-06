@@ -27,6 +27,7 @@ class BudgetsScreen extends ConsumerWidget {
     final periodState = ref.watch(budgetPeriodProvider);
     final periodNotifier = ref.read(budgetPeriodProvider.notifier);
     final overview = ref.watch(financePeriodBudgetOverviewProvider);
+    final carryForwardPreview = ref.watch(financeCarryForwardPreviewProvider);
     final currencySymbol = prefs.currencySymbol;
 
     final dateRangeText =
@@ -145,18 +146,74 @@ class BudgetsScreen extends ConsumerWidget {
           ? Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.xl),
-                child: EmptyStateView(
-                  icon: Icons.pie_chart_outline,
-                  title: 'No Budgets Set for This Period',
-                  message:
-                      'Budgets apply only to the period you create them in. Add a budget for $dateRangeText to get started.',
-                  actionLabel: 'Add Budget',
-                  onAction: () => showAddOrEditBudgetDialog(
-                    context,
-                    ref,
-                    period: overview.period,
-                    anchorDate: periodState.anchorDate,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    EmptyStateView(
+                      icon: Icons.pie_chart_outline,
+                      title: 'No Budgets Set for This Period',
+                      message:
+                          'Budgets apply only to the period you create them in. Add a budget for $dateRangeText to get started.',
+                      actionLabel: 'Add Budget',
+                      onAction: () => showAddOrEditBudgetDialog(
+                        context,
+                        ref,
+                        period: overview.period,
+                        anchorDate: periodState.anchorDate,
+                      ),
+                    ),
+                    if (periodState.period == BudgetPeriod.monthly) ...[
+                      if (carryForwardPreview.canShowCarryForwardButton)
+                        OutlinedButton.icon(
+                          key: const Key('budgets_carry_forward_btn'),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: t.surface,
+                            foregroundColor: t.textPrimary,
+                            side: BorderSide(color: t.accent),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.button),
+                            ),
+                          ),
+                          onPressed: () => _showCarryForwardDialog(
+                            context,
+                            ref,
+                            carryForwardPreview,
+                            currencySymbol,
+                          ),
+                          icon: Icon(
+                            Icons.redo_rounded,
+                            size: 18,
+                            color: t.accent,
+                          ),
+                          label: const Text(
+                            'Carry Forward Remaining Budget',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          child: Text(
+                            carryForwardPreview.hasPreviousBudgets
+                                ? 'No remaining budgets available to carry forward.'
+                                : 'No previous month budgets found.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ],
                 ),
               ),
             )
@@ -208,6 +265,31 @@ class BudgetsScreen extends ConsumerWidget {
                 );
               },
             ),
+    );
+  }
+
+  Future<void> _showCarryForwardDialog(
+    BuildContext context,
+    WidgetRef ref,
+    CarryForwardPreview preview,
+    String currencySymbol,
+  ) async {
+    final result = await showDialog<CarryForwardResult>(
+      context: context,
+      builder: (_) => _CarryForwardConfirmDialog(
+        preview: preview,
+        currencySymbol: currencySymbol,
+      ),
+    );
+    if (result == null || !context.mounted) return;
+
+    final destLabel = DateFormat('MMMM yyyy').format(preview.destinationMonth);
+    final summaryText = result.skippedCategories.isEmpty
+        ? 'Carried forward ${result.createdCategories.length} ${result.createdCategories.length == 1 ? 'budget' : 'budgets'} (${AppFormatters.currency(result.totalAllocated, symbol: currencySymbol)}) to $destLabel.'
+        : 'Created ${result.createdCategories.length} budgets for $destLabel. Skipped existing: ${result.skippedCategories.join(', ')}.';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(summaryText)),
     );
   }
 
@@ -1296,5 +1378,338 @@ class _BudgetCategoryPickerSheetState
         ),
       ),
     );
+  }
+}
+
+class _CarryForwardConfirmDialog extends ConsumerStatefulWidget {
+  const _CarryForwardConfirmDialog({
+    required this.preview,
+    required this.currencySymbol,
+  });
+
+  final CarryForwardPreview preview;
+  final String currencySymbol;
+
+  @override
+  ConsumerState<_CarryForwardConfirmDialog> createState() =>
+      _CarryForwardConfirmDialogState();
+}
+
+class _CarryForwardConfirmDialogState
+    extends ConsumerState<_CarryForwardConfirmDialog> {
+  bool _submitting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final fromLabel =
+        DateFormat('MMMM yyyy').format(widget.preview.previousMonth);
+    final toLabel =
+        DateFormat('MMMM yyyy').format(widget.preview.destinationMonth);
+
+    return Dialog(
+      backgroundColor: t.surface,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.dialog),
+        side: BorderSide(color: t.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Carry Forward Budget',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _submitting ? null : () => Navigator.pop(context),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: t.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // From -> To period card
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: t.background,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: t.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'From:',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: t.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            fromLabel,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: t.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          'To:',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: t.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            toLabel,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: t.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Eligible category preview list
+              Container(
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: t.border),
+                ),
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: widget.preview.eligibleItems.length,
+                  separatorBuilder: (_, _) => Divider(height: 1, color: t.border),
+                  itemBuilder: (_, index) {
+                    final item = widget.preview.eligibleItems[index];
+                    final catColor = AppCategoryColors.forName(
+                      item.category.name,
+                      storedColorValue: item.category.colorValue,
+                    );
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: catColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              item.category.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: t.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Text(
+                            AppFormatters.currency(
+                              item.remainingAmount,
+                              symbol: widget.currencySymbol,
+                            ),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: t.income,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              if (widget.preview.skippedItems.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: t.warning.withValues(alpha: t.isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.small),
+                    border: Border.all(color: t.warning.withValues(alpha: 0.35)),
+                  ),
+                  child: Text(
+                    'Skipped (already allocated in $toLabel): ${widget.preview.skippedItems.map((e) => e.category.name).join(', ')}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: t.warning,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+
+              // Total allocation summary bar
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: t.selected,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: t.accent.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Total new budget allocation:',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      AppFormatters.currency(
+                        widget.preview.totalAllocation,
+                        symbol: widget.currencySymbol,
+                      ),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Aligned Cancel + Confirm actions
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: t.textPrimary,
+                        side: BorderSide(color: t.border),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.button),
+                        ),
+                      ),
+                      onPressed:
+                          _submitting ? null : () => Navigator.pop(context),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      key: const Key('carry_forward_confirm_btn'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: t.primary,
+                        foregroundColor: t.onPrimary,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.button),
+                        ),
+                      ),
+                      onPressed: _submitting ? null : _confirm,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _submitting
+                              ? 'Creating...'
+                              : 'Confirm & Create Budgets',
+                          maxLines: 1,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirm() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+
+    final result =
+        await ref.read(financeRepositoryProvider).carryForwardRemainingBudgets(
+              destinationMonthAnchor: widget.preview.destinationMonth,
+            );
+    if (mounted) {
+      Navigator.pop(context, result);
+    }
   }
 }

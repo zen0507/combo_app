@@ -144,6 +144,49 @@ class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
         .go();
   }
 
+  /// Atomically creates period budgets for [periodType] + [periodKey] while
+  /// skipping any category that already has an entry for that period.
+  Future<({List<int> createdCategoryIds, List<int> skippedCategoryIds})>
+      insertMissingCategoryBudgetsBatch({
+    required BudgetPeriodType periodType,
+    required String periodKey,
+    required List<({int categoryId, double amount})> items,
+  }) {
+    return transaction(() async {
+      final existing = await (select(categoryBudgets)
+            ..where(
+              (t) =>
+                  t.periodType.equalsValue(periodType) &
+                  t.periodKey.equals(periodKey),
+            ))
+          .get();
+      final existingCatIds = existing.map((b) => b.categoryId).toSet();
+
+      final created = <int>[];
+      final skipped = <int>[];
+
+      for (final item in items) {
+        if (item.amount <= 0) continue;
+        if (existingCatIds.contains(item.categoryId)) {
+          skipped.add(item.categoryId);
+          continue;
+        }
+        existingCatIds.add(item.categoryId);
+        await into(categoryBudgets).insert(
+          CategoryBudgetsCompanion.insert(
+            categoryId: item.categoryId,
+            periodType: periodType,
+            periodKey: periodKey,
+            amount: item.amount,
+          ),
+        );
+        created.add(item.categoryId);
+      }
+
+      return (createdCategoryIds: created, skippedCategoryIds: skipped);
+    });
+  }
+
   Stream<List<TransactionWithCategory>> watchTransactions({
     TransactionType? type,
     int? categoryId,
