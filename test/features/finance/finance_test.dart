@@ -180,8 +180,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Main Overview renders Total Balance / Income / Expenses & Recent Transactions
-    expect(find.text('Money'), findsOneWidget);
+    // 1. Main Overview renders Finances title without Offline subtitle, plus Overview/Calendar tabs
+    expect(find.text('Finances'), findsOneWidget);
+    expect(find.text('Offline · On device'), findsNothing);
     expect(find.text('OVERVIEW'), findsOneWidget);
     expect(find.text('CALENDAR'), findsOneWidget);
     expect(find.text('Total Balance'), findsOneWidget);

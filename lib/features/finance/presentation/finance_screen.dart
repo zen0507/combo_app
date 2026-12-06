@@ -90,28 +90,16 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen>
         backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        toolbarHeight: 58,
         titleSpacing: AppSpacing.lg,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Money',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: t.textPrimary,
-                letterSpacing: -0.3,
-              ),
-            ),
-            Text(
-              'Offline · On device',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: t.textSecondary,
-              ),
-            ),
-          ],
+        title: Text(
+          'Finances',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: t.textPrimary,
+            letterSpacing: -0.3,
+          ),
         ),
         actions: [
           PopupMenuButton<String>(

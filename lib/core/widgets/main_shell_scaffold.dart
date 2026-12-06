@@ -36,7 +36,7 @@ class MainShellScaffold extends StatelessWidget {
         selectedIcon: Icons.folder_rounded,
       ),
       (
-        label: 'Money',
+        label: 'Finances',
         icon: Icons.currency_rupee_rounded,
         selectedIcon: Icons.currency_rupee_rounded,
       ),

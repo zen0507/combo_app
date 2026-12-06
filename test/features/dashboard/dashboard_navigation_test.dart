@@ -75,9 +75,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Vault'), findsWidgets);
 
-    await tester.tap(find.text('Money'));
+    await tester.tap(find.text('Finances'));
     await tester.pumpAndSettle();
-    expect(find.text('Money'), findsWidgets);
+    expect(find.text('Finances'), findsWidgets);
+    expect(find.text('Offline · On device'), findsNothing);
 
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();

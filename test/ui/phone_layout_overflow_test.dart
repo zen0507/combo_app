@@ -159,9 +159,10 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // 3. Money (Minimal Overview + Calendar + All Transactions + Budgets + Category Details + Reports + Settings)
-    await tester.tap(find.text('Money'));
+    // 3. Finances (Minimal Overview + Calendar + All Transactions + Budgets + Category Details + Reports + Settings)
+    await tester.tap(find.text('Finances'));
     await tester.pumpAndSettle();
+    expect(find.text('Offline · On device'), findsNothing);
     expect(find.text('Total Balance'), findsOneWidget);
     expect(find.text('Recent Transactions'), findsOneWidget);
 
@@ -203,7 +204,7 @@ void main() {
     await tester.tap(find.text('Financial Reports'));
     await tester.pumpAndSettle();
     expect(find.text('Financial Reports'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to Money'));
+    await tester.tap(find.byTooltip('Back to Finances'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('finance_menu_button')));
@@ -265,7 +266,14 @@ void main() {
 
     await tester.tap(find.text('Vault'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Money'));
+    await tester.tap(find.text('Finances'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('finance_menu_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finance Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Currency'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();

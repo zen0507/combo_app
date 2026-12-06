@@ -86,7 +86,7 @@ class SettingsScreen extends ConsumerWidget {
           if (scope == SettingsScope.home) ...[
             const SectionHeader(
               title: 'Module Settings',
-              subtitle: 'Open tailored settings for Vault, Money, or Tasks',
+              subtitle: 'Open tailored settings for Vault, Finances, or Tasks',
             ),
             const SizedBox(height: 8),
             AppCard(
@@ -104,7 +104,7 @@ class SettingsScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.account_balance_wallet_outlined),
                     title: const Text('Finance Settings'),
-                    subtitle: const Text('Currency symbol & default summary period'),
+                    subtitle: const Text('Currency & default summary period'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => openScopedSettings(context, SettingsScope.money),
                   ),
@@ -175,75 +175,76 @@ class SettingsScreen extends ConsumerWidget {
           if (showMoney) ...[
             const SectionHeader(
               title: 'Finance Preferences',
-              subtitle: 'Currency and default overview period',
+              subtitle: 'Display currency and default summary timeframe',
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.md),
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.attach_money),
-                    title: const Text('Currency Symbol'),
-                    trailing: DropdownButton<String>(
-                      value: const [r'$', '€', '£', '₹', '¥']
-                              .contains(prefs.currencySymbol)
-                          ? prefs.currencySymbol
-                          : '₹',
-                      underline: const SizedBox.shrink(),
-                      onChanged: (symbol) {
-                        if (symbol != null) {
-                          repo.setCurrencySymbol(symbol);
-                        }
-                      },
-                      items: const [
-                        DropdownMenuItem(value: '₹', child: Text('₹ (INR)')),
-                        DropdownMenuItem(value: r'$', child: Text(r'$ (USD)')),
-                        DropdownMenuItem(value: '€', child: Text('€ (EUR)')),
-                        DropdownMenuItem(value: '£', child: Text('£ (GBP)')),
-                        DropdownMenuItem(value: '¥', child: Text('¥ (JPY)')),
-                      ],
-                    ),
+                  _FinancePreferenceRow<String>(
+                    icon: Icons.currency_exchange_rounded,
+                    title: 'Currency',
+                    subtitle: 'Selected: ${_currencyDisplayLabel(prefs.currencySymbol)}',
+                    value: const [r'$', '€', '£', '₹', '¥']
+                            .contains(prefs.currencySymbol)
+                        ? prefs.currencySymbol
+                        : '₹',
+                    onChanged: (symbol) {
+                      if (symbol != null) {
+                        repo.setCurrencySymbol(symbol);
+                      }
+                    },
+                    items: const [
+                      DropdownMenuItem(value: '₹', child: Text('₹ (INR)')),
+                      DropdownMenuItem(value: r'$', child: Text(r'$ (USD)')),
+                      DropdownMenuItem(value: '€', child: Text('€ (EUR)')),
+                      DropdownMenuItem(value: '£', child: Text('£ (GBP)')),
+                      DropdownMenuItem(value: '¥', child: Text('¥ (JPY)')),
+                    ],
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.date_range_outlined),
-                    title: const Text('Default Summary Period'),
-                    trailing: DropdownButton<FinancePeriod>(
-                      value: prefs.financeDefaultPeriod,
-                      underline: const SizedBox.shrink(),
-                      onChanged: (period) {
-                        if (period != null) {
-                          repo.setFinanceDefaultPeriod(period.name);
-                          ref
-                              .read(financeFilterProvider.notifier)
-                              .setPeriod(period);
-                        }
-                      },
-                      items: const [
-                        DropdownMenuItem(
-                          value: FinancePeriod.daily,
-                          child: Text('Daily'),
-                        ),
-                        DropdownMenuItem(
-                          value: FinancePeriod.weekly,
-                          child: Text('Weekly'),
-                        ),
-                        DropdownMenuItem(
-                          value: FinancePeriod.monthly,
-                          child: Text('Monthly'),
-                        ),
-                        DropdownMenuItem(
-                          value: FinancePeriod.all,
-                          child: Text('All Time'),
-                        ),
-                      ],
-                    ),
+                  Divider(
+                    height: 1,
+                    indent: AppSpacing.lg,
+                    endIndent: AppSpacing.lg,
+                    color: context.tokens.border,
+                  ),
+                  _FinancePreferenceRow<FinancePeriod>(
+                    icon: Icons.date_range_outlined,
+                    title: 'Default Summary Period',
+                    subtitle: 'Selected: ${_periodDisplayLabel(prefs.financeDefaultPeriod)}',
+                    value: prefs.financeDefaultPeriod,
+                    onChanged: (period) {
+                      if (period != null) {
+                        repo.setFinanceDefaultPeriod(period.name);
+                        ref
+                            .read(financeFilterProvider.notifier)
+                            .setPeriod(period);
+                      }
+                    },
+                    items: const [
+                      DropdownMenuItem(
+                        value: FinancePeriod.daily,
+                        child: Text('Daily'),
+                      ),
+                      DropdownMenuItem(
+                        value: FinancePeriod.weekly,
+                        child: Text('Weekly'),
+                      ),
+                      DropdownMenuItem(
+                        value: FinancePeriod.monthly,
+                        child: Text('Monthly'),
+                      ),
+                      DropdownMenuItem(
+                        value: FinancePeriod.all,
+                        child: Text('All Time'),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: AppSpacing.xl),
           ],
 
           if (showVault) ...[
@@ -604,20 +605,104 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ] else ...[
+            const SectionHeader(
+              title: 'General Settings & Backup',
+              subtitle: 'Appearance mode and encrypted device backups',
+            ),
+            const SizedBox(height: AppSpacing.md),
             AppCard(
               padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: const Icon(Icons.settings_backup_restore_outlined),
-                title: const Text('General Settings & Local Backup'),
-                subtitle: const Text('Theme mode, backup export & restore'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openScopedSettings(context, SettingsScope.home),
+              onTap: () => openScopedSettings(context, SettingsScope.home),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: context.tokens.selected,
+                        borderRadius: BorderRadius.circular(AppRadius.small),
+                        border: Border.all(
+                          color: context.tokens.accent.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.settings_backup_restore_outlined,
+                        size: 20,
+                        color: context.tokens.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'General Settings & Local Backup',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: context.tokens.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Theme mode, backup export & restore',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: context.tokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: context.tokens.surfaceSecondary,
+                        borderRadius: BorderRadius.circular(AppRadius.small),
+                      ),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: context.tokens.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ],
       ),
     );
+  }
+
+  static String _currencyDisplayLabel(String symbol) {
+    return switch (symbol) {
+      '₹' => '₹ (INR)',
+      r'$' => r'$ (USD)',
+      '€' => '€ (EUR)',
+      '£' => '£ (GBP)',
+      '¥' => '¥ (JPY)',
+      _ => '₹ (INR)',
+    };
+  }
+
+  static String _periodDisplayLabel(FinancePeriod period) {
+    return switch (period) {
+      FinancePeriod.daily => 'Daily',
+      FinancePeriod.weekly => 'Weekly',
+      FinancePeriod.monthly => 'Monthly',
+      FinancePeriod.all => 'All Time',
+      FinancePeriod.custom => 'Custom',
+    };
   }
 
   Future<void> _handleCreateBackup(
@@ -733,6 +818,105 @@ class SettingsScreen extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _FinancePreferenceRow<T> extends StatelessWidget {
+  const _FinancePreferenceRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 14,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: t.selected,
+              borderRadius: BorderRadius.circular(AppRadius.small),
+              border: Border.all(color: t.border),
+            ),
+            child: Icon(icon, size: 19, color: t.primary),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: t.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: t.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: t.surfaceSecondary,
+              borderRadius: BorderRadius.circular(AppRadius.button),
+              border: Border.all(color: t.border),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<T>(
+                value: value,
+                dropdownColor: t.surface,
+                isDense: true,
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: t.textSecondary,
+                ),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: t.textPrimary,
+                ),
+                onChanged: onChanged,
+                items: items,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

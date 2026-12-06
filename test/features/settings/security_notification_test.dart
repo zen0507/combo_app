@@ -250,9 +250,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Finance Settings'), findsOneWidget);
-    expect(find.text('Currency Symbol'), findsOneWidget);
+    expect(find.text('Finance Preferences'), findsOneWidget);
+    expect(find.text('Currency'), findsOneWidget);
+    expect(find.text('Default Summary Period'), findsOneWidget);
+    expect(find.text('General Settings & Backup'), findsOneWidget);
+    expect(find.text('General Settings & Local Backup'), findsOneWidget);
     expect(find.text('Lock Personal Vault'), findsNothing);
     expect(find.text('Task Reminder Alerts'), findsNothing);
+
+    // Interactive check: Currency dropdown updates SQLite preference
+    await tester.tap(find.text('₹ (INR)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(r'$ (USD)').last);
+    await tester.pumpAndSettle();
+    expect(await db.settingsDao.getSetting('currency_symbol'), r'$');
+
+    // Interactive check: Default Summary Period dropdown updates SQLite preference
+    await tester.tap(find.text('Monthly'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly').last);
+    await tester.pumpAndSettle();
+    expect(await db.settingsDao.getSetting('finance_default_period'), 'weekly');
+
+    // Navigation check: General Settings & Local Backup opens home Settings
+    await tester.tap(find.text('General Settings & Local Backup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings & Backup'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

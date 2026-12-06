@@ -74,7 +74,7 @@ class _FinanceStatisticsViewState extends State<FinanceStatisticsView> {
         backgroundColor: t.surface,
         elevation: 0,
         leading: IconButton(
-          tooltip: 'Back to Money',
+          tooltip: 'Back to Finances',
           icon: Icon(Icons.chevron_left_rounded, color: t.textPrimary),
           onPressed: widget.onBack,
         ),

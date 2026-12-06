@@ -119,7 +119,7 @@ class ComboTopBar extends ConsumerWidget implements PreferredSizeWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               _CircleBarButton(
-                tooltip: 'Search vault, money, and tasks',
+                tooltip: 'Search vault, finances, and tasks',
                 icon: Icons.search_rounded,
                 surfaceBg: t.surfaceSecondary,
                 iconColor: t.textPrimary,
@@ -261,7 +261,7 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                 autofocus: true,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: 'Search vault, money, and tasks...',
+                  hintText: 'Search vault, finances, and tasks...',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
@@ -319,7 +319,7 @@ class _UnifiedSearchSheetState extends ConsumerState<_UnifiedSearchSheet> {
                       const Divider(),
                     ],
                     if (matchingTx.isNotEmpty) ...[
-                      Text('Money',
+                      Text('Finances',
                           style: Theme.of(context).textTheme.labelLarge),
                       for (final row in matchingTx)
                         ListTile(
